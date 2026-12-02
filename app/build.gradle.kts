@@ -10,8 +10,8 @@ plugins {
   alias(libs.plugins.google.services)
 }
 
-val appVersionName: String = project.findProperty("APP_VERSION_NAME")?.toString() ?: "0.3.0"
-val appVersionCode: Int = project.findProperty("APP_VERSION_CODE")?.toString()?.toIntOrNull() ?: 8
+val appVersionName: String = project.findProperty("APP_VERSION_NAME")?.toString() ?: "0.4.0"
+val appVersionCode: Int = project.findProperty("APP_VERSION_CODE")?.toString()?.toIntOrNull() ?: 9
 
 android {
   namespace = "com.cue.pocketappbuilder"
