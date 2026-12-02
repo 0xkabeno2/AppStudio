@@ -42,6 +42,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.combine
+import com.cue.pocketappbuilder.core.cloud.CloudTemplate
+import com.cue.pocketappbuilder.core.cloud.CloudTemplateCatalog
+import com.cue.pocketappbuilder.core.cloud.GitHubCloudBuilder
 import com.cue.pocketappbuilder.ui.starter.LiveEvent
 import com.cue.pocketappbuilder.ui.starter.LiveStarterState
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -72,6 +75,7 @@ enum class SubScreen {
     DEPENDENCIES,
     RELEASE_KEYS,
     LIVE_STARTER,
+    CLOUD_TEMPLATES,
 }
 
 data class StudioUiState(
@@ -260,6 +264,66 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         } else {
             liveAdd(LiveEvent.Kind.ERROR, res.issues.firstOrNull()?.message ?: "Build failed")
         }
+    }
+
+    // --- Cloud (GitHub Actions) sample templates (handoff task 7) ---
+
+    data class CloudBuildState(
+        val hasToken: Boolean = false,
+        val busy: Boolean = false,
+        val repo: String? = null,
+        val status: String = "",
+        val runUrl: String? = null,
+        val apkPath: String? = null,
+    )
+
+    private val _cloud = MutableStateFlow(CloudBuildState(hasToken = secretStore.hasSecret(GITHUB_SECRET)))
+    val cloudState: StateFlow<CloudBuildState> = _cloud.asStateFlow()
+
+    fun saveGithubToken(token: String) {
+        if (token.isBlank()) return
+        secretStore.putSecret(GITHUB_SECRET, token.trim())
+        _cloud.update { it.copy(hasToken = true, status = "Token saved") }
+    }
+
+    fun startCloudTemplate(t: CloudTemplate) {
+        val token = secretStore.getSecret(GITHUB_SECRET).orEmpty()
+        if (token.isBlank()) { _cloud.update { it.copy(status = "Add a GitHub token first (scopes: repo, workflow)") }; return }
+        if (_cloud.value.busy) return
+        viewModelScope.launch(Dispatchers.IO) {
+            val gh = GitHubCloudBuilder(token)
+            _cloud.update { CloudBuildState(hasToken = true, busy = true, status = "Creating repository…") }
+            runCatching {
+                val repo = gh.createRepo("pocket-${t.id}-${System.currentTimeMillis() % 100_000}")
+                _cloud.update { it.copy(repo = repo, status = "Adding build workflow to $repo…") }
+                gh.putFile(repo, ".github/workflows/pocket-build.yml", CloudTemplateCatalog.workflowYaml(t), "Add Pocket Build workflow for ${t.title}")
+                val deadline = System.currentTimeMillis() + 60 * 60_000L
+                var run: GitHubCloudBuilder.RunInfo? = null
+                while (System.currentTimeMillis() < deadline) {
+                    kotlinx.coroutines.delay(20_000)
+                    val r = gh.latestRun(repo) ?: continue
+                    run = r
+                    _cloud.update { it.copy(runUrl = r.htmlUrl, status = "GitHub build: ${r.status}") }
+                    if (r.status == "completed") break
+                }
+                val done = run ?: error("No GitHub run started")
+                if (done.status != "completed") error("Build still running after 60 min, check GitHub")
+                if (done.conclusion != "success") error("GitHub build ${done.conclusion}")
+                _cloud.update { it.copy(status = "Downloading APK…") }
+                val apk = gh.downloadApk(repo, done.id, File(getApplication<Application>().filesDir, "cloud/${repo.substringAfter('/')}.apk"))
+                _cloud.update { it.copy(busy = false, apkPath = apk.absolutePath, status = "APK ready (${apk.length() / 1024} KB)") }
+            }.onFailure { e ->
+                _cloud.update { it.copy(busy = false, status = e.message ?: "Cloud build failed") }
+            }
+        }
+    }
+
+    private companion object {
+        const val GITHUB_SECRET = "github_pat"
+    }
+
+    fun installCloudApk() {
+        _cloud.value.apkPath?.let { installBuiltApk(it) }
     }
 
     fun showMessage(message: String) {

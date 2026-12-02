@@ -18,12 +18,12 @@ import java.io.File
  *
  * NOT built or device-tested. Unverified skeleton for the VPS agent to finish.
  */
-class LivePreviewHost(private val host: Context) {
+class LivePreviewHost(private val host: Context, private val slot: String = "preview_dex") {
 
     data class Loaded(val view: View?, val error: String?)
 
     fun load(apk: File, packageName: String): Loaded = try {
-        val optDir = File(host.codeCacheDir, "preview_dex").apply { mkdirs() }
+        val optDir = File(host.codeCacheDir, slot).apply { mkdirs() }
         // Android 14+: dynamically loaded dex files must be read-only.
         optDir.listFiles()?.filter { it.name.startsWith("preview-") }?.forEach { it.setWritable(true); it.delete() }
         val copy = File(optDir, "preview-${System.nanoTime()}.apk")

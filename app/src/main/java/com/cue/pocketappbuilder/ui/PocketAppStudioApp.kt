@@ -75,6 +75,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import android.content.Intent
+import android.speech.RecognizerIntent
+import com.cue.pocketappbuilder.ui.screens.CloudTemplatesScreen
 import com.cue.pocketappbuilder.ui.starter.LivePreviewPane
 import com.cue.pocketappbuilder.ui.starter.LiveStarterScreen
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -102,6 +105,13 @@ fun PocketAppStudioApp(
     val agentMessages by viewModel.agentMessages.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
+
+    val voiceLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult(),
+    ) { result ->
+        val spoken = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
+        if (!spoken.isNullOrBlank()) viewModel.sendLivePrompt(spoken)
+    }
 
     val notificationPermLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
@@ -272,7 +282,15 @@ fun PocketAppStudioApp(
                                 LiveStarterScreen(
                                     state = live,
                                     onSend = { viewModel.sendLivePrompt(it) },
-                                    onVoice = { viewModel.showMessage("Voice input isn't connected yet") },
+                                    onVoice = {
+                                        runCatching {
+                                            voiceLauncher.launch(
+                                                Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                                                    .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                                                    .putExtra(RecognizerIntent.EXTRA_PROMPT, "Describe your app"),
+                                            )
+                                        }.onFailure { viewModel.showMessage("No speech recognizer on this phone") }
+                                    },
                                     onInstall = { viewModel.installBuiltApk() },
                                     onStyleChange = { viewModel.setLiveStyle(it) },
                                     preview = {
@@ -282,6 +300,17 @@ fun PocketAppStudioApp(
                                             tick = tick,
                                         )
                                     },
+                                )
+                            }
+                            SubScreen.CLOUD_TEMPLATES -> {
+                                val cloud by viewModel.cloudState.collectAsStateWithLifecycle()
+                                CloudTemplatesScreen(
+                                    state = cloud,
+                                    templates = com.cue.pocketappbuilder.core.cloud.CloudTemplateCatalog.all,
+                                    onSaveToken = { viewModel.saveGithubToken(it) },
+                                    onBuild = { viewModel.startCloudTemplate(it) },
+                                    onInstall = { viewModel.installCloudApk() },
+                                    onBack = { viewModel.closeSubScreen() },
                                 )
                             }
                             SubScreen.LICENSES -> {
@@ -303,6 +332,7 @@ fun PocketAppStudioApp(
                                         onGenerateIcon = { b, r, g -> viewModel.generateProjectIcon(b, r, g) },
                                         onOpenToolchain = { viewModel.openSubScreen(SubScreen.TOOLCHAIN) },
                                         onOpenLiveStarter = { viewModel.openSubScreen(SubScreen.LIVE_STARTER) },
+                                        onOpenCloudTemplates = { viewModel.openSubScreen(SubScreen.CLOUD_TEMPLATES) },
                                         sdkInstalled = uiState.sdkInstalled,
                                         selfCheckReady = uiState.selfCheckReady,
                                     )

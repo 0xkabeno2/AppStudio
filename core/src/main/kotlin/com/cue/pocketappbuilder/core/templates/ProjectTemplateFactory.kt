@@ -554,6 +554,30 @@ object ProjectTemplateFactory {
                         }
                     }
                 """.trimIndent()
+                base["app/src/main/java/$pkgPath/PocketPreviewEntry.kt"] = """
+                    package $packageName
+
+                    import android.content.Context
+                    import android.view.View
+                    import androidx.compose.foundation.layout.fillMaxSize
+                    import androidx.compose.material3.MaterialTheme
+                    import androidx.compose.material3.Surface
+                    import androidx.compose.ui.Modifier
+                    import androidx.compose.ui.platform.ComposeView
+
+                    /** Used by Pocket App Studio's live preview only. */
+                    class PocketPreviewEntry {
+                        fun createView(context: Context): View = ComposeView(context).apply {
+                            setContent {
+                                MaterialTheme {
+                                    Surface(modifier = Modifier.fillMaxSize()) {
+                                        CounterScreen(appTitle = "${appName.replace("\"", "")}")
+                                    }
+                                }
+                            }
+                        }
+                    }
+                """.trimIndent()
             }
         }
         return withPreviewEntry(base, packageName)

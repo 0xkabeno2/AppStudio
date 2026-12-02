@@ -91,6 +91,11 @@
                 <action android:name="pocket.app.studio.ACTION_APP_CRASH" />
             </intent-filter>
         </receiver>
+        <activity
+            android:name="com.cue.pocketappbuilder.service.PreviewActivity"
+            android:exported="false"
+            android:process=":preview"
+            android:theme="@style/Theme.MyApplication" />
     </application>
 
 </manifest>

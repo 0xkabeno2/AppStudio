@@ -1,11 +1,13 @@
 package com.cue.pocketappbuilder.ui.starter
 
+import android.content.Intent
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
@@ -17,6 +19,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.cue.pocketappbuilder.service.LivePreviewHost
+import com.cue.pocketappbuilder.service.PreviewActivity
 import java.io.File
 
 /** Loads the last good build's PocketPreviewEntry view; reloads when [tick] changes (hot reload after each change). */
@@ -27,6 +30,25 @@ fun LivePreviewPane(apkPath: String?, packageName: String?, tick: Long) {
         Message("Describe an app below. Its preview appears here after the first build.")
         return
     }
+    Box(Modifier.fillMaxSize()) {
+        PreviewBody(apkPath, packageName, tick)
+        TextButton(
+            onClick = {
+                context.startActivity(
+                    Intent(context, PreviewActivity::class.java)
+                        .putExtra(PreviewActivity.EXTRA_APK, apkPath)
+                        .putExtra(PreviewActivity.EXTRA_PKG, packageName)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                )
+            },
+            modifier = Modifier.align(Alignment.BottomEnd),
+        ) { Text("Full screen") }
+    }
+}
+
+@Composable
+private fun PreviewBody(apkPath: String, packageName: String, tick: Long) {
+    val context = LocalContext.current
     val loaded = remember(apkPath, packageName, tick) { LivePreviewHost(context).load(File(apkPath), packageName) }
     val view = loaded.view
     if (view == null) {

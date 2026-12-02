@@ -54,3 +54,13 @@ Pocket App Studio bundles and interacts with the following open-source and SDK c
 - **License**: Apache License, Version 2.0 (Android Open Source Project)
 
 
+
+## Sample app templates (built on the user's GitHub Actions; source is cloned from upstream, not bundled)
+
+All Apache License, Version 2.0. The import commit copies the upstream LICENSE as `LICENSE.upstream`.
+
+- android/compose-samples (JetNews, Jetchat, Jetsnack, Jetcaster, Reply, JetLagged): https://github.com/android/compose-samples
+- android/nowinandroid: https://github.com/android/nowinandroid
+- android/architecture-samples: https://github.com/android/architecture-samples
+- material-components/material-components-android (catalog): https://github.com/material-components/material-components-android
+- compose-miuix-ui/miuix (example app): https://github.com/compose-miuix-ui/miuix

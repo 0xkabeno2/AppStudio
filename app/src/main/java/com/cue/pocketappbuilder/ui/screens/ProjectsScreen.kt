@@ -93,6 +93,7 @@ fun ProjectsScreen(
     selfCheckReady: Boolean,
     modifier: Modifier = Modifier,
     onOpenLiveStarter: () -> Unit = {},
+    onOpenCloudTemplates: () -> Unit = {},
 ) {
     var showNewDialog by remember { mutableStateOf(false) }
     var showIconDialog by remember { mutableStateOf(false) }
@@ -110,6 +111,10 @@ fun ProjectsScreen(
                     onClick = onOpenLiveStarter,
                     modifier = Modifier.fillMaxWidth().testTag("open_live_starter"),
                 ) { androidx.compose.material3.Text("Build with AI (live)") }
+                androidx.compose.material3.OutlinedButton(
+                    onClick = onOpenCloudTemplates,
+                    modifier = Modifier.fillMaxWidth().testTag("open_cloud_templates"),
+                ) { androidx.compose.material3.Text("Sample apps (built on GitHub)") }
             }
             item {
                 // Hero brand card matching the </> obsidian + cyan logo
