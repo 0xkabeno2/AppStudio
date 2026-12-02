@@ -5,7 +5,7 @@ on-device aapt2 + ECJ/Kotlin + D8 + apksig pipeline, MIUIX and Material You styl
 
 - Package: `com.cue.pocketappbuilder`
 - Modules: `:app :core :buildtools :deps :ai :kotlinc`
-- License: AGPL-3.0 (see `LICENSE`, `NOTICE`, `app/src/main/assets/THIRD_PARTY.md`)
+- License: AGPL-3.0 with a section 7 linking exception for ECJ (EPL-2.0) (see `LICENSE`, `NOTICE`, `app/src/main/assets/THIRD_PARTY.md`)
 
 ## Build
 

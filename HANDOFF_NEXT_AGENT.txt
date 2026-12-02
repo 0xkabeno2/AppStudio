@@ -85,5 +85,5 @@ Done, CI green, NOT device-tested (Nabil tests on Moto G54 only after the whole 
  F style switch rewrites theme resources   G sora-editor opt-in, JGit clone/import; no bundletool (D18)
  H aapt2 37.0.0, arm64 64 KB aligned (D19)  I README, ECJ finding (D20), ART-scan app-first ordering,
    release keystore validation step in CI, UI test method order fixed.
-Open, needs Nabil: merge wip -> main (main has an unrelated initial commit); ECJ AGPL s7 exception (D20);
- miuix 0.8.8 API fixes (2 files); VPS use. No tag/release without "release".
+2026-12-02 20:10: wip merged into main; ECJ s7 exception added (NOTICE); miuix 0.8.8 is the latest release and
+ compiles as-is, no API changes needed. Open: VPS use. No tag/release without "release".
