@@ -7,3 +7,19 @@ plugins {
   alias(libs.plugins.secrets) apply false
   alias(libs.plugins.google.services) apply false
 }
+
+// Guava's module metadata hands Android projects the -android flavor, whose
+// com.google.common.base.Supplier does not extend java.util.function.Supplier.
+// manifest-merger (com.android.tools) is built against the JRE flavor and crashes
+// with IncompatibleClassChangeError on the -android one. Ask for the JRE flavor
+// everywhere (ART has java.util.function since API 24; minSdk is 26).
+subprojects {
+  configurations.configureEach {
+    attributes {
+      attribute(
+        TargetJvmEnvironment.TARGET_JVM_ENVIRONMENT_ATTRIBUTE,
+        objects.named(TargetJvmEnvironment::class.java, TargetJvmEnvironment.STANDARD_JVM),
+      )
+    }
+  }
+}
