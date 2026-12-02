@@ -75,6 +75,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.launch
 import android.content.Intent
 import android.speech.RecognizerIntent
 import com.cue.pocketappbuilder.ui.screens.CloudTemplatesScreen
@@ -172,6 +173,24 @@ fun PocketAppStudioApp(
         ) {
             val useRail = maxWidth >= 600.dp
 
+            val drawerState = androidx.compose.material3.rememberDrawerState(androidx.compose.material3.DrawerValue.Closed)
+            val drawerScope = androidx.compose.runtime.rememberCoroutineScope()
+            val closeDrawer: () -> Unit = { drawerScope.launch { drawerState.close() } }
+            androidx.compose.material3.ModalNavigationDrawer(
+                drawerState = drawerState,
+                gesturesEnabled = uiState.subScreen == SubScreen.NONE && uiState.activeTab != StudioTab.FILES,
+                drawerContent = {
+                    com.cue.pocketappbuilder.ui.components.StudioDrawer(
+                        projects = projects,
+                        activeProjectId = uiState.activeProjectId,
+                        onLive = { closeDrawer(); viewModel.openSubScreen(SubScreen.LIVE_STARTER) },
+                        onNewChat = { closeDrawer(); viewModel.selectTab(StudioTab.AGENT) },
+                        onCloud = { closeDrawer(); viewModel.openSubScreen(SubScreen.CLOUD_TEMPLATES) },
+                        onOpenProject = { closeDrawer(); viewModel.openProject(it, switchToFiles = false) },
+                        onSettings = { closeDrawer(); viewModel.selectTab(StudioTab.SETTINGS) },
+                    )
+                },
+            ) {
             Scaffold(
                 containerColor = MaterialTheme.colorScheme.background,
                 snackbarHost = {
@@ -333,6 +352,7 @@ fun PocketAppStudioApp(
                                         onOpenToolchain = { viewModel.openSubScreen(SubScreen.TOOLCHAIN) },
                                         onOpenLiveStarter = { viewModel.openSubScreen(SubScreen.LIVE_STARTER) },
                                         onOpenCloudTemplates = { viewModel.openSubScreen(SubScreen.CLOUD_TEMPLATES) },
+                                        onOpenDrawer = { drawerScope.launch { drawerState.open() } },
                                         sdkInstalled = uiState.sdkInstalled,
                                         selfCheckReady = uiState.selfCheckReady,
                                     )
@@ -427,6 +447,7 @@ fun PocketAppStudioApp(
                         }
                     }
                 }
+            }
             }
 
             uiState.diagnosticDialogReport?.let { report ->

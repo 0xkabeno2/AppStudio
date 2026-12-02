@@ -365,8 +365,12 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             runCatching {
                 val updated = projectRepo.readPabConfig(pid).copy(uiStyle = if (miuix) "miuix" else "material_you")
                 projectRepo.writePabConfig(pid, updated)
+                val root = projectRepo.requireProjectRoot(pid)
+                com.cue.pocketappbuilder.core.templates.ProjectTemplateFactory
+                    .styleResources(updated.appName, updated.packageName, updated.uiStyle)
+                    .forEach { (rel, text) -> File(root, rel).apply { parentFile?.mkdirs(); writeText(text) } }
                 _uiState.update { it.copy(activePabConfig = updated) }
-                liveAdd(LiveEvent.Kind.PLAN, "Style set to ${if (miuix) "MIUIX" else "Material You"}. It applies on the next change.")
+                liveAdd(LiveEvent.Kind.PLAN, "Style set to ${if (miuix) "MIUIX" else "Material You"}. Theme files updated; rebuild to see it.")
             }.onFailure { err -> liveAdd(LiveEvent.Kind.ERROR, err.message ?: "Could not change style") }
         }
     }

@@ -583,6 +583,11 @@ object ProjectTemplateFactory {
         return withPreviewEntry(base, packageName)
     }
 
+    /** Theme resources for [uiStyle]; written into an existing project when its style is switched (pab.json uiStyle). */
+    fun styleResources(appName: String, packageName: String, uiStyle: String): Map<String, String> =
+        buildFiles(ProjectTemplate.EMPTY_JAVA_XML, appName, packageName, "1.8", uiStyle)
+            .filterKeys { it.startsWith("app/src/main/res/values") && (it.endsWith("themes.xml") || it.endsWith("colors.xml")) }
+
     /**
      * Adds `<pkg>.PocketPreviewEntry` for Java + XML projects so the live Starter preview can inflate
      * activity_main without launching the app (handoff task 3).

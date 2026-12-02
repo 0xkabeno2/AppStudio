@@ -17,7 +17,8 @@ private val Context.studioDataStore: DataStore<Preferences> by preferencesDataSt
 enum class ThemeMode(val id: String, val label: String) {
     LIGHT("light", "Light"),
     DARK("dark", "Dark"),
-    SYSTEM("system", "System");
+    SYSTEM("system", "System"),
+    KELIVO("kelivo", "Kelivo teal (dark)");
 
     companion object {
         fun fromId(id: String?): ThemeMode = entries.firstOrNull { it.id == id } ?: LIGHT

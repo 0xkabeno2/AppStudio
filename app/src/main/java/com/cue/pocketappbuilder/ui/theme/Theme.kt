@@ -114,6 +114,32 @@ val MiuixSquircleShapes = Shapes(
     extraLarge = RoundedCornerShape(26.dp),
 )
 
+/** Kelivo-inspired dark teal palette (original values, not copied code). */
+val KelivoTeal = Color(0xFF2EC4B6)
+private val KelivoTealDarkColors = darkColorScheme(
+    primary = KelivoTeal,
+    onPrimary = Color(0xFF00201D),
+    primaryContainer = Color(0xFF0F4A45),
+    onPrimaryContainer = Color(0xFFB8F2EA),
+    secondary = Color(0xFF7FD6CC),
+    onSecondary = Color(0xFF00201D),
+    secondaryContainer = Color(0xFF1C3B38),
+    onSecondaryContainer = Color(0xFFCCEDE8),
+    tertiary = Color(0xFF9CC9FF),
+    background = Color(0xFF0B1514),
+    onBackground = Color(0xFFDDE7E5),
+    surface = Color(0xFF0F1B1A),
+    onSurface = Color(0xFFDDE7E5),
+    surfaceVariant = Color(0xFF1F2E2C),
+    onSurfaceVariant = Color(0xFFA9BDB9),
+    surfaceContainerLow = Color(0xFF122120),
+    surfaceContainer = Color(0xFF162625),
+    surfaceContainerHigh = Color(0xFF1B2D2B),
+    surfaceContainerHighest = Color(0xFF213533),
+    outline = Color(0xFF5B726E),
+    outlineVariant = Color(0xFF2E4441),
+)
+
 @Composable
 fun PocketAppStudioTheme(
     themeMode: ThemeMode = ThemeMode.LIGHT,
@@ -125,9 +151,12 @@ fun PocketAppStudioTheme(
         ThemeMode.LIGHT -> false
         ThemeMode.DARK -> true
         ThemeMode.SYSTEM -> isSystemInDarkTheme()
+        ThemeMode.KELIVO -> true
     }
+    val kelivo = themeMode == ThemeMode.KELIVO
     val useDynamic = uiStyle == UiStyle.MATERIAL_YOU && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     val colorScheme = when {
+        kelivo -> KelivoTealDarkColors
         uiStyle == UiStyle.MIUIX && isDark -> MiuixMaterialDarkColors
         uiStyle == UiStyle.MIUIX && !isDark -> MiuixMaterialLightColors
         useDynamic && isDark -> dynamicDarkColorScheme(context)
@@ -143,7 +172,7 @@ fun PocketAppStudioTheme(
     ) {
         if (uiStyle == UiStyle.MIUIX) {
             val miuixColors = if (isDark) {
-                miuixDarkColorScheme(primary = MiuixDarkAccent)
+                miuixDarkColorScheme(primary = if (kelivo) KelivoTeal else MiuixDarkAccent)
             } else {
                 miuixLightColorScheme(primary = MiuixLightAccent)
             }

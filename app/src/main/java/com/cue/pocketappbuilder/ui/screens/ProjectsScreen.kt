@@ -23,6 +23,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.CheckCircle
@@ -94,6 +95,7 @@ fun ProjectsScreen(
     modifier: Modifier = Modifier,
     onOpenLiveStarter: () -> Unit = {},
     onOpenCloudTemplates: () -> Unit = {},
+    onOpenDrawer: () -> Unit = {},
 ) {
     var showNewDialog by remember { mutableStateOf(false) }
     var showIconDialog by remember { mutableStateOf(false) }
@@ -107,10 +109,15 @@ fun ProjectsScreen(
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             item {
-                androidx.compose.material3.Button(
-                    onClick = onOpenLiveStarter,
-                    modifier = Modifier.fillMaxWidth().testTag("open_live_starter"),
-                ) { androidx.compose.material3.Text("Build with AI (live)") }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    androidx.compose.material3.IconButton(onClick = onOpenDrawer, modifier = Modifier.testTag("open_drawer")) {
+                        androidx.compose.material3.Icon(Icons.Filled.Menu, contentDescription = "Menu")
+                    }
+                    androidx.compose.material3.Button(
+                        onClick = onOpenLiveStarter,
+                        modifier = Modifier.weight(1f).testTag("open_live_starter"),
+                    ) { androidx.compose.material3.Text("Build with AI (live)") }
+                }
                 androidx.compose.material3.OutlinedButton(
                     onClick = onOpenCloudTemplates,
                     modifier = Modifier.fillMaxWidth().testTag("open_cloud_templates"),

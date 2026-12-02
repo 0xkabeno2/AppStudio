@@ -319,6 +319,28 @@ fun AgentScreen(
 
         Spacer(Modifier.height(10.dp))
 
+        // Kelivo-style tool chips above the composer
+        if (!agentRunning) {
+            androidx.compose.foundation.lazy.LazyRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp).testTag("agent_tool_chips"),
+            ) {
+                val chips = listOf(
+                    "Build" to "Build the project and fix any errors.",
+                    "Fix errors" to "Fix the errors from the last build.",
+                    "Add screen" to "Add a new screen and link it from the main screen.",
+                    "Explain" to "Explain how this project is structured.",
+                )
+                items(chips.size) { i ->
+                    val (label, prompt) = chips[i]
+                    androidx.compose.material3.AssistChip(
+                        onClick = { onSendPrompt(prompt) },
+                        label = { Text(label) },
+                        shape = RoundedCornerShape(20.dp),
+                    )
+                }
+            }
+        }
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
