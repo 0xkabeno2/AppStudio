@@ -76,3 +76,14 @@ Plus the 24 non-coder features of Phase 1C (describe-to-build, voice, sketch-to-
 ## H. Kelivo-style look (Nabil, 2026-12-02 12:31 CET, screenshots in files/uploads/14691[5-7]-*.jpg)
 Nabil loves Kelivo (github.com/Chevey339/kelivo: Flutter/Dart, AGPL-3.0, UI modeled on RikkaHub). Wants App Studio to look/work like it: searchable grouped Settings (General / Models & Services: providers, default model, search, TTS, MCP, workspace, scheduled tasks, skills, memory, phone control), side drawer with assistant + chat history, clean chat composer with tool chips, model subtitle in header.
 Plan: Kelivo is Flutter, can't be the base. RikkaHub (github.com/rikkahub/rikkahub, Kotlin + Compose + M3 Expressive, plain AGPL-3.0 since 2026-07) is the native source of the same design. Pending Nabil: relicense app AGPL-3.0 to copy RikkaHub code, or recreate the look ourselves under GPL-3.0.
+
+=== STATUS 2026-12-02 (branch wip) ===
+Done, CI green, NOT device-tested (Nabil tests on Moto G54 only after the whole plan):
+ A on-phone manifest merge fallback (D15)  B Compose BOM 2026.09.00 + compileSdk 37
+ C Live Starter (in-process pane + :preview PreviewActivity, Compose preview entry, voice)  (D16)
+ D 10 GitHub-build sample templates (D17)  E Kelivo teal theme, drawer, agent chips
+ F style switch rewrites theme resources   G sora-editor opt-in, JGit clone/import; no bundletool (D18)
+ H aapt2 37.0.0, arm64 64 KB aligned (D19)  I README, ECJ finding (D20), ART-scan app-first ordering,
+   release keystore validation step in CI, UI test method order fixed.
+Open, needs Nabil: merge wip -> main (main has an unrelated initial commit); ECJ AGPL s7 exception (D20);
+ miuix 0.8.8 API fixes (2 files); VPS use. No tag/release without "release".

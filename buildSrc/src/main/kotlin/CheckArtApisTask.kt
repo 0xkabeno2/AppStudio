@@ -183,12 +183,17 @@ abstract class CheckArtApisTask : DefaultTask() {
             }
         }
 
-        for ((desc, cls) in classMap) {
+        // App classes first: the queue is BFS, so every app method (the gated callers, D14) is scanned
+        // before the walk goes into library internals, even if the 9-minute cap hits later.
+        val appRootKeys = HashSet<String>(8192)
+        val orderedRoots = classMap.entries.sortedBy { if (it.key.startsWith("Lcom/cue/pocketappbuilder/")) 0 else 1 }
+        for ((desc, cls) in orderedRoots) {
             if (rootPrefixes.any { desc.startsWith(it) }) {
                 enqueueClass(desc)
                 for (m in cls.methods) {
                     val mk = methodKey(m)
                     methodLookupCache[mk] = m
+                    if (desc.startsWith("Lcom/cue/pocketappbuilder/")) appRootKeys.add(mk)
                     enqueueMethod(mk)
                 }
             }
@@ -229,6 +234,7 @@ abstract class CheckArtApisTask : DefaultTask() {
         }
 
         var timedOut = false
+        var appMethodsScanned = 0
         while ((classQueue.isNotEmpty() || methodQueue.isNotEmpty()) && !timedOut) {
             if (System.currentTimeMillis() > deadlineMs) {
                 timedOut = true
@@ -261,6 +267,7 @@ abstract class CheckArtApisTask : DefaultTask() {
                     break
                 }
                 val mKey = methodQueue.removeFirst()
+                if (mKey in appRootKeys) appMethodsScanned++
                 val owner = mKey.substringBefore("->")
                 val dexCls = classMap[owner]
                 if (dexCls != null && isSystemDescriptor(owner)) continue
@@ -338,6 +345,7 @@ abstract class CheckArtApisTask : DefaultTask() {
             appendLine("=== checkArtApis Report ===")
             appendLine("APK: ${apk.name}")
             appendLine("Elapsed: ${elapsed} ms (timedOut=$timedOut)")
+            appendLine("App methods scanned: $appMethodsScanned/${appRootKeys.size} (app coverage complete=${appMethodsScanned >= appRootKeys.size})")
             appendLine("Total DEX classes indexed: ${classMap.size}")
             appendLine("Reachable classes walked: ${visitedClasses.size}, Reachable methods walked: ${visitedMethods.size}")
             appendLine("Hard blockers: ${hardBlockers.size}")
@@ -374,7 +382,7 @@ abstract class CheckArtApisTask : DefaultTask() {
 
         out.parentFile.mkdirs()
         out.writeText(reportText)
-        logger.lifecycle("checkArtApis finished in ${elapsed}ms -> ${out.absolutePath} (missing=${missingBySymbol.size}, blockers=${hardBlockers.size}, timedOut=$timedOut)")
+        logger.lifecycle("checkArtApis finished in ${elapsed}ms -> ${out.absolutePath} (missing=${missingBySymbol.size}, blockers=${hardBlockers.size}, timedOut=$timedOut, appMethods=$appMethodsScanned/${appRootKeys.size})")
 
         if (appHard.isNotEmpty() || appMissing.isNotEmpty()) {
             throw GradleException("checkArtApis failed: ${appHard.size} hard blockers and ${appMissing.size} missing symbols called from App Studio code. See ${out.absolutePath}")

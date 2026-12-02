@@ -37,6 +37,20 @@ jobs:
               -validity 10000 \
               -dname "CN=Android Debug,O=Android,C=US"
           fi
+      - name: Validate Release Keystore Secrets
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then echo "No release keystore secret; skipping"; exit 0; fi
+          echo "$KEYSTORE_BASE64" | base64 -d > /tmp/rel.jks
+          keytool -list -keystore /tmp/rel.jks -storepass "$STORE_PASSWORD" -alias upload | grep -E "Alias name|Entry type|fingerprint" || true
+          keytool -list -v -keystore /tmp/rel.jks -storepass "$STORE_PASSWORD" -alias upload | grep -E "^Valid from" | head -1
+          # key password check: a self-export of the cert request needs the key password
+          keytool -certreq -keystore /tmp/rel.jks -storepass "$STORE_PASSWORD" -alias upload -keypass "$KEY_PASSWORD" -file /tmp/rel.csr > /dev/null
+          echo "Release keystore OK (alias upload, store + key password valid)"
+          rm -f /tmp/rel.jks /tmp/rel.csr
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
       - name: Ensure Gradle Wrapper Executable
