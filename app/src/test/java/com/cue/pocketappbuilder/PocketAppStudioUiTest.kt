@@ -49,7 +49,7 @@ class PocketAppStudioUiTest {
         composeRule.onNodeWithTag("theme_chip_dark").performScrollTo().performClick()
         composeRule.waitForIdle()
 
-        composeRule.onNodeWithTag("ui_style_chip_miuix").performScrollTo().performClick()
+        clickInSection("color", "ui_style_chip_miuix")
         composeRule.waitForIdle()
 
         listOf("projects", "build", "settings").forEach { tab ->
@@ -70,11 +70,11 @@ class PocketAppStudioUiTest {
         openSettingsSection("color")
         composeRule.onNodeWithTag("ui_style_chip_material_you").performScrollTo().performClick()
         composeRule.waitForIdle()
-        composeRule.onNodeWithTag("theme_chip_light").performScrollTo().performClick()
+        clickInSection("color", "theme_chip_light")
         composeRule.waitForIdle()
-        composeRule.onNodeWithTag("studio_mode_chip_starter").performScrollTo().performClick()
+        clickInSection("color", "studio_mode_chip_starter")
         composeRule.waitForIdle()
-        composeRule.onNodeWithTag("studio_mode_chip_advanced").performScrollTo().performClick()
+        clickInSection("color", "studio_mode_chip_advanced")
         composeRule.waitForIdle()
     }
 
@@ -122,6 +122,17 @@ class PocketAppStudioUiTest {
         }
         assertTrue(composeRule.onAllNodesWithText("Demo_4", substring = true).fetchSemanticsNodes().isNotEmpty())
         assertTrue(composeRule.onAllNodesWithText("${ProjectTemplate.entries.size} total", substring = true).fetchSemanticsNodes().isNotEmpty())
+    }
+
+    /** Style/theme switches rebuild the tree; retry and reopen the section if the node vanished. */
+    private fun clickInSection(rowKey: String, tag: String) {
+        repeat(3) { attempt ->
+            composeRule.waitForIdle()
+            if (composeRule.onAllNodesWithTag(tag).fetchSemanticsNodes().isEmpty()) openSettingsSection(rowKey)
+            val ok = runCatching { composeRule.onNodeWithTag(tag).performScrollTo().performClick() }.isSuccess
+            if (ok) { composeRule.waitForIdle(); return }
+            if (attempt == 2) composeRule.onNodeWithTag(tag).performScrollTo().performClick()
+        }
     }
 
     /** Settings is a searchable list now; open one detail page by its row key. */
