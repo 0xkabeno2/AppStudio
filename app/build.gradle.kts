@@ -143,6 +143,8 @@ tasks.named("preBuild").configure {
 }
 
 dependencies {
+    implementation(libs.sora.editor)
+    implementation(libs.sora.language.java)
   bundledKotlinStdlib("org.jetbrains.kotlin:kotlin-stdlib:${libs.versions.kotlinStdlib240.get()}")
   bundledD8Tool(libs.r8)
   implementation(project(":core"))

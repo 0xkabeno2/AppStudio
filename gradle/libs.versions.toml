@@ -1,4 +1,6 @@
 [versions]
+soraEditor = "0.24.7"
+jgit = "5.13.5.202508271544-r"
 agp = "9.1.1"
 coreKtx = "1.18.0"
 junit = "4.13.2"
@@ -49,6 +51,9 @@ zxingCore = "3.5.3"
 
 
 [libraries]
+sora-editor = { group = "io.github.rosemoe", name = "editor", version.ref = "soraEditor" }
+sora-language-java = { group = "io.github.rosemoe", name = "language-java", version.ref = "soraEditor" }
+jgit = { group = "org.eclipse.jgit", name = "org.eclipse.jgit", version.ref = "jgit" }
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
 junit = { group = "junit", name = "junit", version.ref = "junit" }
 androidx-junit = { group = "androidx.test.ext", name = "junit", version.ref = "junitVersion" }

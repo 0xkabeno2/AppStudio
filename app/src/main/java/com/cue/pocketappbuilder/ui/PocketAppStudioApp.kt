@@ -65,6 +65,7 @@ import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -176,6 +177,13 @@ fun PocketAppStudioApp(
             val drawerState = androidx.compose.material3.rememberDrawerState(androidx.compose.material3.DrawerValue.Closed)
             val drawerScope = androidx.compose.runtime.rememberCoroutineScope()
             val closeDrawer: () -> Unit = { drawerScope.launch { drawerState.close() } }
+            var showCloneDialog by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+            if (showCloneDialog) {
+                com.cue.pocketappbuilder.ui.components.CloneGitDialog(
+                    onDismiss = { showCloneDialog = false },
+                    onClone = { url, branch -> showCloneDialog = false; viewModel.cloneFromGit(url, branch) },
+                )
+            }
             androidx.compose.material3.ModalNavigationDrawer(
                 drawerState = drawerState,
                 gesturesEnabled = uiState.subScreen == SubScreen.NONE && uiState.activeTab != StudioTab.FILES,
@@ -186,6 +194,7 @@ fun PocketAppStudioApp(
                         onLive = { closeDrawer(); viewModel.openSubScreen(SubScreen.LIVE_STARTER) },
                         onNewChat = { closeDrawer(); viewModel.selectTab(StudioTab.AGENT) },
                         onCloud = { closeDrawer(); viewModel.openSubScreen(SubScreen.CLOUD_TEMPLATES) },
+                        onCloneGit = { closeDrawer(); showCloneDialog = true },
                         onOpenProject = { closeDrawer(); viewModel.openProject(it, switchToFiles = false) },
                         onSettings = { closeDrawer(); viewModel.selectTab(StudioTab.SETTINGS) },
                     )
@@ -375,6 +384,7 @@ fun PocketAppStudioApp(
                                         onOpenSettings = { viewModel.selectTab(StudioTab.SETTINGS) },
                                     )
                                     StudioTab.FILES -> FilesScreen(
+                                        useSoraEditor = settings.soraEditor,
                                         activeProjectId = uiState.activeProjectId,
                                         fileTree = uiState.fileTree,
                                         openFilePath = uiState.openFilePath,
@@ -425,6 +435,7 @@ fun PocketAppStudioApp(
                                         onSetPlanApprovalMode = { viewModel.setPlanApprovalMode(it) },
                                         onSetCacheLimitMb = { viewModel.setCacheLimitMb(it) },
                                         onSetUiTesterEnabled = { viewModel.setUiTesterEnabled(it) },
+                                        onSetSoraEditor = { viewModel.setSoraEditor(it) },
                                         onSetDebugCrashForwarder = { viewModel.setDebugCrashForwarder(it) },
                                         onSetAutoApply = { viewModel.setAutoApplyDiffs(it) },
                                         onSetStepCap = { viewModel.setAgentStepCap(it) },

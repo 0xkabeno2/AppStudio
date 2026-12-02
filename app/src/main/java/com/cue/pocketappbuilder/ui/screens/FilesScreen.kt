@@ -62,6 +62,7 @@ import java.io.StringReader
 
 @Composable
 fun FilesScreen(
+    useSoraEditor: Boolean = false,
     activeProjectId: String?,
     fileTree: List<FileNode>,
     openFilePath: String?,
@@ -236,7 +237,16 @@ fun FilesScreen(
             val fileIssues = remember(issues, openFilePath) {
                 issues.filter { it.file == openFilePath || openFilePath.endsWith(it.file) }
             }
-            SyntaxCodeEditor(
+            if (useSoraEditor) {
+                com.cue.pocketappbuilder.ui.components.SoraCodeEditor(
+                    filePath = openFilePath,
+                    content = openFileContent,
+                    onContentChange = onContentChange,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(if (showTreePanel) 0.58f else 1f),
+                )
+            } else SyntaxCodeEditor(
                 filePath = openFilePath,
                 content = openFileContent,
                 isDirty = openFileDirty,

@@ -25,6 +25,7 @@ fun StudioDrawer(
     onLive: () -> Unit,
     onNewChat: () -> Unit,
     onCloud: () -> Unit,
+    onCloneGit: () -> Unit,
     onOpenProject: (String) -> Unit,
     onSettings: () -> Unit,
 ) {
@@ -34,6 +35,7 @@ fun StudioDrawer(
             NavigationDrawerItem(label = { Text("Build with AI (live)") }, selected = false, onClick = onLive)
             NavigationDrawerItem(label = { Text("New agent chat") }, selected = false, onClick = onNewChat)
             NavigationDrawerItem(label = { Text("Sample apps (GitHub)") }, selected = false, onClick = onCloud)
+            NavigationDrawerItem(label = { Text("Clone from Git") }, selected = false, onClick = onCloneGit)
             HorizontalDivider(Modifier.padding(vertical = 8.dp))
             Text("Projects", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(start = 12.dp, bottom = 4.dp))
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {

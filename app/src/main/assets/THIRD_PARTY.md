@@ -21,11 +21,11 @@ Pocket App Studio bundles and interacts with the following open-source and SDK c
 - **Source**: https://dl.google.com/dl/android/maven2/com/android/tools/build/apksig/9.5.1/apksig-9.5.1.jar
 - **License**: Apache License, Version 2.0
 
-## 4. AAPT2 Static Native Binary 35.0.2
-- **Release**: `lzhiyong/android-sdk-tools` 35.0.2
-- **arm64-v8a SHA-256**: `db737b3bbee99dd8a9e56108cc05d032597874d3f8ac557a69f3c5de5efaf57f`
-- **x86_64 (debug) SHA-256**: `16810d95aa6d4ebf5cd57775a74a2811bd0f848c6816ed89e3b3ee0845f857c3`
-- **Source**: https://github.com/lzhiyong/android-sdk-tools/releases/tag/35.0.2
+## 4. AAPT2 Static Native Binary 37.0.0 (16 KB page-size ready: arm64 LOAD segments 64 KB aligned)
+- **Release**: `lzhiyong/android-sdk-tools` 37.0.0
+- **arm64-v8a SHA-256**: `f65d35d16c3ba766f9ea29edb15c2cf1696801b891c74ad2ec7190cfcd563e49`
+- **x86_64 (debug) SHA-256**: `ff4b602447f0528b39f2168e775e3f00b5636a574e097362c246fdc1034d080c`
+- **Source**: https://github.com/lzhiyong/android-sdk-tools/releases/tag/37.0.0
 - **License**: Apache License, Version 2.0 (Android Open Source Project)
 
 ## 5. Android SDK Platform 36 (`android.jar`) & AOSP `core-lambda-stubs.jar`

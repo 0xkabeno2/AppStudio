@@ -14,8 +14,8 @@ data class ToolchainArtifactPin(
 )
 
 object ToolchainPins {
-    const val AAPT2_ARM64_SHA256 = "db737b3bbee99dd8a9e56108cc05d032597874d3f8ac557a69f3c5de5efaf57f"
-    const val AAPT2_X86_64_SHA256 = "16810d95aa6d4ebf5cd57775a74a2811bd0f848c6816ed89e3b3ee0845f857c3"
+    const val AAPT2_ARM64_SHA256 = "f65d35d16c3ba766f9ea29edb15c2cf1696801b891c74ad2ec7190cfcd563e49"
+    const val AAPT2_X86_64_SHA256 = "ff4b602447f0528b39f2168e775e3f00b5636a574e097362c246fdc1034d080c"
     const val ECJ_SHA256 = "69dad18a1fcacd342a7d44c5abf74f50e7529975553a24c64bce0b29b86af497"
     const val R8_SHA256 = "f8c762ff84640b10083b934a47278758a7665977e618fab0c927fff00521dea3"
     const val APKSIG_SHA256 = "7ae2e5980c77d853e3513074ee7c822bbdcdcde1668889d17faa7fe8bc8aa821"
@@ -39,9 +39,9 @@ object ToolchainPins {
         ToolchainArtifactPin(
             id = "aapt2",
             name = "AAPT2 (static native)",
-            version = "35.0.2",
+            version = "37.0.0",
             expectedSha256 = currentAbiAapt2Hash(),
-            sourceUrl = "https://github.com/lzhiyong/android-sdk-tools/releases/tag/35.0.2",
+            sourceUrl = "https://github.com/lzhiyong/android-sdk-tools/releases/tag/37.0.0",
             licenseName = "Apache-2.0",
             isDownloadedOnDevice = false,
         ),

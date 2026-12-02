@@ -98,6 +98,7 @@ internal fun SettingsDetailScreen(
     onSetContextTokens: (Int) -> Unit,
     onSetCacheLimitMb: (Int) -> Unit,
     onSetUiTesterEnabled: (Boolean) -> Unit,
+    onSetSoraEditor: (Boolean) -> Unit = {},
     onSetDebugCrashForwarder: (Boolean) -> Unit,
     onSetActiveProvider: (String) -> Unit,
     onSetFallbackProvider: (String) -> Unit,
@@ -425,6 +426,13 @@ internal fun SettingsDetailScreen(
                 checked = settings.debugCrashForwarderEnabled,
                 onCheckedChange = onSetDebugCrashForwarder,
                 switchTestTag = "debug_crash_forwarder_switch",
+            )
+            StudioSwitchRow(
+                title = "sora-editor code editor (beta)",
+                subtitle = "Faster editor for big files; built-in editor keeps quick fixes and error marks",
+                checked = settings.soraEditor,
+                onCheckedChange = onSetSoraEditor,
+                switchTestTag = "sora_editor_switch",
             )
             StudioSwitchRow(
                 title = "Accessibility UI Tester (Opt-In)",

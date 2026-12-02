@@ -67,6 +67,7 @@ data class StudioSettings(
     val selectedModelByProvider: Map<String, String> = emptyMap(),
     val voiceLanguageTag: String = "en-US",
     val uiTesterEnabled: Boolean = false,
+    val soraEditor: Boolean = false,
     val debugCrashForwarderEnabled: Boolean = true,
     val cacheLimitMb: Int = 512,
     val aiQuotaLimitPerProvider: Int = 100,
@@ -96,6 +97,7 @@ class SettingsStore(private val context: Context) {
         val MODEL_CUSTOM = stringPreferencesKey("model_custom")
         val VOICE_LANG = stringPreferencesKey("voice_language_tag")
         val UI_TESTER = booleanPreferencesKey("ui_tester_enabled")
+        val SORA_EDITOR = booleanPreferencesKey("sora_editor_enabled")
         val DEBUG_CRASH_FORWARDER = booleanPreferencesKey("debug_crash_forwarder_enabled")
         val CACHE_LIMIT_MB = intPreferencesKey("cache_limit_mb")
         val AI_QUOTA_LIMIT = intPreferencesKey("ai_quota_limit_per_provider")
@@ -126,6 +128,7 @@ class SettingsStore(private val context: Context) {
             },
             voiceLanguageTag = prefs[Keys.VOICE_LANG] ?: "en-US",
             uiTesterEnabled = prefs[Keys.UI_TESTER] ?: false,
+            soraEditor = prefs[Keys.SORA_EDITOR] ?: false,
             debugCrashForwarderEnabled = prefs[Keys.DEBUG_CRASH_FORWARDER] ?: true,
             cacheLimitMb = (prefs[Keys.CACHE_LIMIT_MB] ?: 512).coerceIn(128, 4096),
             aiQuotaLimitPerProvider = (prefs[Keys.AI_QUOTA_LIMIT] ?: 100).coerceIn(10, 5000),
@@ -209,6 +212,10 @@ class SettingsStore(private val context: Context) {
 
     suspend fun setVoiceLanguageTag(tag: String) {
         context.studioDataStore.edit { it[Keys.VOICE_LANG] = tag.trim().ifEmpty { "en-US" } }
+    }
+
+    suspend fun setSoraEditor(enabled: Boolean) {
+        context.studioDataStore.edit { it[Keys.SORA_EDITOR] = enabled }
     }
 
     suspend fun setUiTesterEnabled(enabled: Boolean) {

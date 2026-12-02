@@ -30,6 +30,7 @@ dependencies {
     implementation(libs.androidx.room.runtime)
     implementation(libs.androidx.room.ktx)
     implementation(libs.okhttp)
+    implementation(libs.jgit)
     implementation(libs.java.diff.utils)
     ksp(libs.androidx.room.compiler)
 

@@ -1024,6 +1024,37 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     fun setStudioMode(mode: StudioMode) = viewModelScope.launch { settingsStore.setStudioMode(mode) }
     fun setPlanApprovalMode(enabled: Boolean) = viewModelScope.launch { settingsStore.setPlanApprovalMode(enabled) }
     fun setCacheLimitMb(mb: Int) = viewModelScope.launch { settingsStore.setCacheLimitMb(mb) }
+    fun setSoraEditor(enabled: Boolean) = viewModelScope.launch { settingsStore.setSoraEditor(enabled) }
+
+    /** Clones a Git repo with JGit and imports it like a ZIP (handoff task 6). Token: the saved GitHub token, for github.com URLs. */
+    fun cloneFromGit(url: String, branch: String) {
+        if (url.isBlank()) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(snackbarMessage = "Cloning…") }
+            runCatching {
+                val ctx = getApplication<Application>()
+                val token = if (url.contains("github.com")) secretStore.getSecret(GITHUB_SECRET) else null
+                val zip = withContext(Dispatchers.IO) {
+                    val tmp = File(ctx.cacheDir, "git-clone-${System.currentTimeMillis()}")
+                    try {
+                        com.cue.pocketappbuilder.core.git.JGitRemote.clone(url.trim(), tmp, token, branch.trim().ifBlank { null })
+                        com.cue.pocketappbuilder.core.git.JGitRemote.zipWorkingTree(tmp, File(ctx.cacheDir, "${tmp.name}.zip"))
+                    } finally {
+                        tmp.deleteRecursively()
+                    }
+                }
+                try {
+                    val name = url.trimEnd('/').substringAfterLast('/').removeSuffix(".git").ifBlank { "Cloned App" }
+                    val imported = zip.inputStream().use { projectRepo.importProjectZip(it, name) }
+                    openProject(imported.id, switchToFiles = true)
+                    _uiState.update { it.copy(snackbarMessage = "Cloned '${imported.name}'") }
+                } finally {
+                    zip.delete()
+                }
+            }.onFailure { err -> _uiState.update { it.copy(snackbarMessage = "Clone failed: ${err.message}") } }
+        }
+    }
+
     fun setUiTesterEnabled(enabled: Boolean) = viewModelScope.launch { settingsStore.setUiTesterEnabled(enabled) }
     fun setDebugCrashForwarder(enabled: Boolean) = viewModelScope.launch { settingsStore.setDebugCrashForwarderEnabled(enabled) }
     fun setAutoApplyDiffs(enabled: Boolean) = viewModelScope.launch { settingsStore.setAutoApplyDiffs(enabled) }
