@@ -23,7 +23,34 @@ object SimpleManifestMerger {
         minSdkVersion: Int = 26,
         targetSdkVersion: Int = 35,
         manifestPlaceholders: Map<String, String> = emptyMap(),
+        forceDom: Boolean = false,
+        onLog: (String) -> Unit = {},
     ): File {
+        val xml = if (forceDom) null else try {
+            mergeWithManifestMerger2(appManifestFile, libraryManifests, applicationId, minSdkVersion, targetSdkVersion, manifestPlaceholders)
+        } catch (e: IllegalStateException) {
+            if (e.message?.startsWith("Manifest merge failed") == true) throw e
+            onLog("ManifestMerger2 unavailable (${e.javaClass.simpleName}); using DOM merger"); null
+        } catch (t: Throwable) {
+            // On ART, com.android.utils.PositionXmlParser can fail class init (ExceptionInInitializerError/NoClassDefFoundError).
+            onLog("ManifestMerger2 unavailable (${t.javaClass.simpleName}); using DOM merger"); null
+        }
+        val finalXml = xml ?: DomManifestMerger.mergeToString(
+            appManifestFile, libraryManifests, applicationId, minSdkVersion, targetSdkVersion, manifestPlaceholders,
+        )
+        outputFile.parentFile?.mkdirs()
+        outputFile.writeText(finalXml, Charsets.UTF_8)
+        return outputFile
+    }
+
+    private fun mergeWithManifestMerger2(
+        appManifestFile: File,
+        libraryManifests: List<File>,
+        applicationId: String,
+        minSdkVersion: Int,
+        targetSdkVersion: Int,
+        manifestPlaceholders: Map<String, String>,
+    ): String {
         val invoker = ManifestMerger2.newMerger(
             appManifestFile,
             silentLogger,
@@ -60,9 +87,6 @@ object SimpleManifestMerger {
                 finalXml = finalXml.replace("\${$key}", value)
             }
         }
-
-        outputFile.parentFile?.mkdirs()
-        outputFile.writeText(finalXml, Charsets.UTF_8)
-        return outputFile
+        return finalXml
     }
 }

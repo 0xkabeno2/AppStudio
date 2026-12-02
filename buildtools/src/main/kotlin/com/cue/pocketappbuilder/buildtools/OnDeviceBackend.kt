@@ -170,6 +170,7 @@ class OnDeviceBackend(
                 minSdkVersion = pab.minSdk,
                 targetSdkVersion = pab.targetSdk,
                 manifestPlaceholders = resolved.manifestPlaceholders,
+                onLog = ::log,
             )
 
             // Incremental fingerprint check (Step 11)
