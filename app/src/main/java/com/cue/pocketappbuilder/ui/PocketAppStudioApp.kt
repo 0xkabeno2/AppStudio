@@ -75,6 +75,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.cue.pocketappbuilder.ui.starter.LivePreviewPane
+import com.cue.pocketappbuilder.ui.starter.LiveStarterScreen
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.cue.pocketappbuilder.core.settings.UiStyle
 import com.cue.pocketappbuilder.ui.screens.AgentScreen
@@ -264,6 +266,24 @@ fun PocketAppStudioApp(
                                     onBack = { viewModel.closeSubScreen() },
                                 )
                             }
+                            SubScreen.LIVE_STARTER -> {
+                                val live by viewModel.liveState.collectAsStateWithLifecycle()
+                                val tick by viewModel.livePreviewTick.collectAsStateWithLifecycle()
+                                LiveStarterScreen(
+                                    state = live,
+                                    onSend = { viewModel.sendLivePrompt(it) },
+                                    onVoice = { viewModel.showMessage("Voice input isn't connected yet") },
+                                    onInstall = { viewModel.installBuiltApk() },
+                                    onStyleChange = { viewModel.setLiveStyle(it) },
+                                    preview = {
+                                        LivePreviewPane(
+                                            apkPath = uiState.lastBuildResult?.takeIf { it.ok }?.apkPath,
+                                            packageName = uiState.activePabConfig?.packageName,
+                                            tick = tick,
+                                        )
+                                    },
+                                )
+                            }
                             SubScreen.LICENSES -> {
                                 LicensesScreen(
                                     licensesMarkdown = uiState.thirdPartyLicensesText,
@@ -282,6 +302,7 @@ fun PocketAppStudioApp(
                                         onImportZipClick = { zipPickerLauncher.launch(arrayOf("application/zip", "*/*")) },
                                         onGenerateIcon = { b, r, g -> viewModel.generateProjectIcon(b, r, g) },
                                         onOpenToolchain = { viewModel.openSubScreen(SubScreen.TOOLCHAIN) },
+                                        onOpenLiveStarter = { viewModel.openSubScreen(SubScreen.LIVE_STARTER) },
                                         sdkInstalled = uiState.sdkInstalled,
                                         selfCheckReady = uiState.selfCheckReady,
                                     )

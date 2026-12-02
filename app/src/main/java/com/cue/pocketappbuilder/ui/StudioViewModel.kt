@@ -41,6 +41,9 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.combine
+import com.cue.pocketappbuilder.ui.starter.LiveEvent
+import com.cue.pocketappbuilder.ui.starter.LiveStarterState
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -68,6 +71,7 @@ enum class SubScreen {
     LICENSES,
     DEPENDENCIES,
     RELEASE_KEYS,
+    LIVE_STARTER,
 }
 
 data class StudioUiState(
@@ -218,6 +222,89 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
 
     fun closeSubScreen() {
         _uiState.update { it.copy(subScreen = SubScreen.NONE) }
+    }
+
+    // --- Live Starter (handoff task 3) ---
+
+    private val _liveEvents = MutableStateFlow<List<LiveEvent>>(emptyList())
+    private val _livePreviewTick = MutableStateFlow(0L)
+    val livePreviewTick: StateFlow<Long> = _livePreviewTick.asStateFlow()
+
+    val liveState: StateFlow<LiveStarterState> = combine(_uiState, _liveEvents) { ui, events ->
+        val streaming = ui.agentStreamingText
+        val all = if (ui.agentRunning && streaming.isNotBlank()) {
+            events + LiveEvent(LiveEvent.Kind.REASONING, streaming.takeLast(4000))
+        } else events
+        val res = ui.lastBuildResult
+        LiveStarterState(
+            events = all,
+            working = ui.agentRunning || ui.buildRunning,
+            stageLabel = if (ui.buildRunning) ui.buildCurrentStep else ui.agentStatus,
+            progress = null,
+            apkReady = !ui.agentRunning && !ui.buildRunning && res?.ok == true &&
+                res.apkPath?.let { File(it).exists() } == true,
+            styleIsMiuix = ui.activePabConfig?.uiStyle == "miuix",
+        )
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), LiveStarterState())
+
+    private fun liveAdd(kind: LiveEvent.Kind, text: String) {
+        if (text.isBlank()) return
+        _liveEvents.update { (it + LiveEvent(kind, text)).takeLast(200) }
+    }
+
+    private fun liveBuildFinished(res: BuildResult?) {
+        if (res == null) return
+        if (res.ok) {
+            liveAdd(LiveEvent.Kind.BUILD, "Build OK in ${res.durationMs} ms")
+            _livePreviewTick.update { it + 1 }
+        } else {
+            liveAdd(LiveEvent.Kind.ERROR, res.issues.firstOrNull()?.message ?: "Build failed")
+        }
+    }
+
+    fun showMessage(message: String) {
+        _uiState.update { it.copy(snackbarMessage = message) }
+    }
+
+    /** First prompt with no open project creates one (Java + XML so the live preview can inflate it), then runs the agent. */
+    fun sendLivePrompt(prompt: String) {
+        val text = prompt.trim()
+        if (text.isEmpty()) return
+        liveAdd(LiveEvent.Kind.PLAN, "You: $text")
+        if (_uiState.value.activeProjectId != null) {
+            sendAgentPrompt(text)
+            return
+        }
+        viewModelScope.launch {
+            runCatching {
+                val words = text.split(Regex("\\s+")).filter { w -> w.any { it.isLetter() } }.take(3)
+                val name = words.joinToString(" ").replaceFirstChar { it.uppercase() }.take(30).ifBlank { "My App" }
+                var slug = name.lowercase().filter { it.isLetterOrDigit() }.ifBlank { "app" }
+                if (slug.first().isDigit()) slug = "a$slug"
+                val pkg = "com.pocket.$slug${System.currentTimeMillis() % 10_000}"
+                val created = projectRepo.createProject(
+                    name, pkg, ProjectTemplate.EMPTY_JAVA_XML, settings.value.onPhoneJavaLevel, "material_you",
+                )
+                _uiState.update { it.copy(activeProjectId = created.id) }
+                liveAdd(LiveEvent.Kind.PLAN, "Created project '${created.name}' ($pkg)")
+                openProject(created.id, switchToFiles = false)
+                sendAgentPrompt(text)
+            }.onFailure { err ->
+                liveAdd(LiveEvent.Kind.ERROR, err.message ?: "Could not create a project")
+            }
+        }
+    }
+
+    fun setLiveStyle(miuix: Boolean) {
+        val pid = _uiState.value.activeProjectId ?: return
+        viewModelScope.launch {
+            runCatching {
+                val updated = projectRepo.readPabConfig(pid).copy(uiStyle = if (miuix) "miuix" else "material_you")
+                projectRepo.writePabConfig(pid, updated)
+                _uiState.update { it.copy(activePabConfig = updated) }
+                liveAdd(LiveEvent.Kind.PLAN, "Style set to ${if (miuix) "MIUIX" else "Material You"}. It applies on the next change.")
+            }.onFailure { err -> liveAdd(LiveEvent.Kind.ERROR, err.message ?: "Could not change style") }
+        }
     }
 
     fun consumeSnackbar() {
@@ -530,11 +617,13 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                         _uiState.update { st -> st.copy(buildLiveLogs = (st.buildLiveLogs + line).takeLast(300)) }
                     },
                     onStep = { step ->
+                        liveAdd(LiveEvent.Kind.BUILD, step)
                         updateProgress(step, null)
                         _uiState.update { st -> st.copy(buildCurrentStep = step) }
                     },
                 )
                 projectRepo.updateBuildStatus(pid, res.ok, System.currentTimeMillis())
+                liveBuildFinished(res)
                 _uiState.update {
                     it.copy(
                         lastBuildResult = res,
@@ -799,6 +888,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                     javaLevel = st.onPhoneJavaLevel,
                     callbacks = AgentRunCallbacks(
                         onStatus = { s ->
+                            liveAdd(LiveEvent.Kind.PLAN, s)
                             updateProgress(s, null)
                             _uiState.update { it.copy(agentStatus = s) }
                         },
@@ -817,6 +907,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 summary.lastBuildResult?.let { res ->
                     _uiState.update { it.copy(lastBuildResult = res, buildIssues = res.issues) }
                 }
+                liveBuildFinished(summary.lastBuildResult)
                 crashStore.clearActiveRun()
             } catch (ce: CancellationException) {
                 crashStore.clearActiveRun()
@@ -825,6 +916,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 crashStore.clearActiveRun()
                 _uiState.update { it.copy(agentStatus = "Error: ${t.message}", snackbarMessage = t.message) }
             } finally {
+                liveAdd(LiveEvent.Kind.REASONING, _uiState.value.agentStreamingText.takeLast(2000))
                 _uiState.update { it.copy(agentRunning = false, agentStreamingText = "") }
             }
         }

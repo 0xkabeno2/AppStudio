@@ -556,7 +556,35 @@ object ProjectTemplateFactory {
                 """.trimIndent()
             }
         }
-        return base
+        return withPreviewEntry(base, packageName)
+    }
+
+    /**
+     * Adds `<pkg>.PocketPreviewEntry` for Java + XML projects so the live Starter preview can inflate
+     * activity_main without launching the app (handoff task 3).
+     */
+    fun withPreviewEntry(files: Map<String, String>, packageName: String): Map<String, String> {
+        val pkgPath = packageName.replace('.', '/')
+        val entryPath = "app/src/main/java/$pkgPath/PocketPreviewEntry.java"
+        if (entryPath in files) return files
+        if ("app/src/main/java/$pkgPath/MainActivity.java" !in files) return files
+        if ("app/src/main/res/layout/activity_main.xml" !in files) return files
+        val out = LinkedHashMap(files)
+        out[entryPath] = """
+            package $packageName;
+
+            import android.content.Context;
+            import android.view.LayoutInflater;
+            import android.view.View;
+
+            /** Used by Pocket App Studio's live preview only. */
+            public class PocketPreviewEntry {
+                public View createView(Context context) {
+                    return LayoutInflater.from(context).inflate(R.layout.activity_main, null, false);
+                }
+            }
+        """.trimIndent()
+        return out
     }
 
     private fun escapeXml(input: String): String =

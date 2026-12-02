@@ -54,7 +54,7 @@ object AppRecipeCatalog {
 
         base["app/src/main/res/layout/activity_main.xml"] = buildRecipeLayoutXml(recipe, appName, bgHex, cardHex, accentHex, titleHex, subHex)
         base["app/src/main/java/$pkgDir/MainActivity.java"] = buildRecipeJavaActivity(recipe, packageName, appName)
-        return base
+        return ProjectTemplateFactory.withPreviewEntry(base, packageName)
     }
 
     private fun buildRecipeLayoutXml(

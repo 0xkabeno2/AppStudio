@@ -25,7 +25,8 @@ class LivePreviewHost(private val host: Context) {
     fun load(apk: File, packageName: String): Loaded = try {
         val optDir = File(host.codeCacheDir, "preview_dex").apply { mkdirs() }
         // Android 14+: dynamically loaded dex files must be read-only.
-        val copy = File(optDir, "preview.apk")
+        optDir.listFiles()?.filter { it.name.startsWith("preview-") }?.forEach { it.setWritable(true); it.delete() }
+        val copy = File(optDir, "preview-${System.nanoTime()}.apk")
         apk.copyTo(copy, overwrite = true)
         copy.setReadOnly()
         val loader = DexClassLoader(copy.absolutePath, optDir.absolutePath, null, host.classLoader)

@@ -92,6 +92,7 @@ fun ProjectsScreen(
     sdkInstalled: Boolean,
     selfCheckReady: Boolean,
     modifier: Modifier = Modifier,
+    onOpenLiveStarter: () -> Unit = {},
 ) {
     var showNewDialog by remember { mutableStateOf(false) }
     var showIconDialog by remember { mutableStateOf(false) }
@@ -104,6 +105,12 @@ fun ProjectsScreen(
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
+            item {
+                androidx.compose.material3.Button(
+                    onClick = onOpenLiveStarter,
+                    modifier = Modifier.fillMaxWidth().testTag("open_live_starter"),
+                ) { androidx.compose.material3.Text("Build with AI (live)") }
+            }
             item {
                 // Hero brand card matching the </> obsidian + cyan logo
                 Surface(
