@@ -43,3 +43,19 @@ dependencies {
 tasks.withType<Test>().configureEach {
     dependsOn(":app:prepareBundledKotlincStdlib")
 }
+
+// Real Compose runtime jar for the enableCompose test (the compiler plugin rejects stubs).
+val composeRuntimeForTest by configurations.creating {
+    isCanBeConsumed = false
+    isTransitive = false
+}
+dependencies {
+    composeRuntimeForTest("androidx.compose.runtime:runtime-desktop:1.13.0@jar")
+}
+tasks.withType<Test>().configureEach {
+    val runtimeJars: FileCollection = composeRuntimeForTest
+    inputs.files(runtimeJars)
+    jvmArgumentProviders.add(CommandLineArgumentProvider {
+        listOf("-Dpab.composeRuntimeJar=" + runtimeJars.singleFile.absolutePath)
+    })
+}

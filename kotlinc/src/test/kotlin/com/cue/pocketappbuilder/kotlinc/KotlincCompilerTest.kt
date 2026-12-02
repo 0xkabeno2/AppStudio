@@ -381,11 +381,12 @@ class KotlincCompilerTest {
                 """.trimIndent(),
             )
             val outDir = File(workDir, "classes").apply { mkdirs() }
+            val composeRuntimeJar = System.getProperty("pab.composeRuntimeJar")?.let(::File)?.takeIf { it.exists() }
             val res = KotlincRunner.compile(
                 KotlinCompileRequest(
-                    kotlinFiles = listOf(stubKt, appKt),
+                    kotlinFiles = if (composeRuntimeJar != null) listOf(appKt) else listOf(stubKt, appKt),
                     javaFiles = emptyList(),
-                    classpathJars = listOf(androidJar, stdlibJar),
+                    classpathJars = listOfNotNull(androidJar, stdlibJar, composeRuntimeJar),
                     outputClassesDir = outDir,
                     javaLevel = "1.8",
                     moduleName = "com.example.compose",
