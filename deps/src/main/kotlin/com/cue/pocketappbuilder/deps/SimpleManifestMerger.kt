@@ -32,11 +32,10 @@ object SimpleManifestMerger {
             .setOverride(ManifestSystemProperty.Document.PACKAGE, applicationId)
             .setOverride(ManifestSystemProperty.UsesSdk.MIN_SDK_VERSION, minSdkVersion.toString())
             .setOverride(ManifestSystemProperty.UsesSdk.TARGET_SDK_VERSION, targetSdkVersion.toString())
-            .setPlaceHolderValue("applicationId", applicationId)
             .withFeatures(ManifestMerger2.Invoker.Feature.REMOVE_TOOLS_DECLARATIONS)
 
         manifestPlaceholders.forEach { (key, value) ->
-            // applicationId is already set above; setting it twice makes ManifestMerger2 throw.
+            // ManifestMerger2 derives the applicationId placeholder from the PACKAGE override; setting it again throws.
             if (key.isNotBlank() && key != "applicationId") {
                 invoker.setPlaceHolderValue(key, value)
             }
