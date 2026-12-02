@@ -36,7 +36,8 @@ object SimpleManifestMerger {
             .withFeatures(ManifestMerger2.Invoker.Feature.REMOVE_TOOLS_DECLARATIONS)
 
         manifestPlaceholders.forEach { (key, value) ->
-            if (key.isNotBlank()) {
+            // applicationId is already set above; setting it twice makes ManifestMerger2 throw.
+            if (key.isNotBlank() && key != "applicationId") {
                 invoker.setPlaceHolderValue(key, value)
             }
         }

@@ -115,6 +115,7 @@ miuix-preference = { group = "top.yukonga.miuix.kmp", name = "miuix-preference",
 manifest-merger = { group = "com.android.tools.build", name = "manifest-merger", version = "32.1.1" }
 android-tools-common = { group = "com.android.tools", name = "common", version = "32.1.1" }
 guava = { group = "com.google.guava", name = "guava", version = "33.3.1-jre" }
+org-json = { group = "org.json", name = "json", version = "20240303" }
 java-diff-utils = { group = "io.github.java-diff-utils", name = "java-diff-utils", version.ref = "javaDiffUtils" }
 zxing-core = { group = "com.google.zxing", name = "core", version.ref = "zxingCore" }
 

@@ -34,7 +34,7 @@ object VisualScreenBuilder {
     fun parseLayoutXml(xml: String): List<ScreenBlock> {
         val result = mutableListOf<ScreenBlock>()
         runCatching {
-            val factory = XmlPullParserFactory.newInstance()
+            val factory = XmlPullParserFactory.newInstance().apply { isNamespaceAware = true }
             val parser = factory.newPullParser()
             parser.setInput(StringReader(xml))
             var event = parser.eventType

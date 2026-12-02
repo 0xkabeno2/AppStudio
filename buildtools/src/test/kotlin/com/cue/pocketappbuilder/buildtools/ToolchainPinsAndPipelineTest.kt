@@ -213,7 +213,7 @@ class ToolchainPinsAndPipelineTest {
     }
 
     @Test
-    fun `sdkDownloader enforces terms and 1 GiB storage gate`() = runBlocking {
+    fun `sdkDownloader enforces terms and 1 GiB storage gate`() : Unit = runBlocking {
         val ctx = ApplicationProvider.getApplicationContext<Context>()
         val downloader = SdkDownloader(ctx, OkHttpClient(), minimumFreeBytes = Long.MAX_VALUE)
 
@@ -366,7 +366,7 @@ class ToolchainPinsAndPipelineTest {
     }
 
     @Test
-    fun `localModuleCompiler builds shared module jar and BuildConfigGenerator resolves variants`() = runBlocking {
+    fun `localModuleCompiler builds shared module jar and BuildConfigGenerator resolves variants`() : Unit = runBlocking {
         val tempDir = createTempDirCompat("mod_test")
         val sharedSrc = File(tempDir, "shared/src/main/java/com/shared/Greeting.java").apply {
             parentFile?.mkdirs()
