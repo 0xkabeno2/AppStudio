@@ -1,22 +1,22 @@
-<div align="center">
-<img width="1200" height="475" alt="GHBanner" src="https://ai.google.dev/static/site-assets/images/share-ais-513315318.png" />
-</div>
+# Pocket App Studio
 
-# Run and deploy your AI Studio app
+An Android IDE that builds Android apps on the phone itself: Starter, Agent and Advanced modes,
+on-device aapt2 + ECJ/Kotlin + D8 + apksig pipeline, MIUIX and Material You styles.
 
-This contains everything you need to run your app locally.
+- Package: `com.cue.pocketappbuilder`
+- Modules: `:app :core :buildtools :deps :ai :kotlinc`
+- License: AGPL-3.0 (see `LICENSE`, `NOTICE`, `app/src/main/assets/THIRD_PARTY.md`)
 
-View your app in AI Studio: https://ai.studio/apps/3c1df547-f86a-4a9c-a3d6-67b500107451
+## Build
 
-## Run Locally
+CI (GitHub Actions) runs unit + Robolectric tests, assembles the debug APK and runs `:app:checkArtApis`.
+Releases are built by `.github/workflows/release.yml` on `v*` tags and signed with repository secrets
+(`KEYSTORE_BASE64`, `STORE_PASSWORD`, `KEY_PASSWORD`, `DEBUG_KEYSTORE_BASE64`).
 
-**Prerequisites:**  [Android Studio](https://developer.android.com/studio)
+Locally: JDK 21 + Android SDK 36, then `./gradlew :app:assembleDebug`.
 
+## On-device limits
 
-1. Open Android Studio
-2. Select **Open** and choose the directory containing this project
-3. Allow Android Studio to fix any incompatibilities as it imports the project.
-4. Create a file named `.env` in the project directory and set `GEMINI_API_KEY` in that file to your Gemini API key (see `.env.example` for an example)
-5. Remove this line from the app's `build.gradle.kts` file: `signingConfig = signingConfigs.getByName("debugConfig")`
-6. Run the app on an emulator or physical device
-7. If you have already published your app in AI Studio, please [request upload key reset](https://support.google.com/googleplay/android-developer/answer/9842756#zippy=%2Crequest-an-upload-key-reset) in Google Play Console.
+NDK/C++ and kapt/KSP processors are not supported on the phone; build those projects with Gradle on a desktop or CI.
+
+Design decisions: `DECISIONS.md`. Handoff/task list: `HANDOFF_NEXT_AGENT.txt`.
