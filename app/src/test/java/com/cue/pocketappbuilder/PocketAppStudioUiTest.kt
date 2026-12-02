@@ -10,6 +10,8 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.printToString
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import com.cue.pocketappbuilder.core.model.ProjectTemplate
@@ -119,8 +121,11 @@ class PocketAppStudioUiTest {
         composeRule.waitUntil(timeoutMillis = 5_000) {
             composeRule.onAllNodesWithText("Pocket App Studio", substring = true).fetchSemanticsNodes().isNotEmpty()
         }
-        assertTrue(composeRule.onAllNodesWithText("Demo_4", substring = true).fetchSemanticsNodes().isNotEmpty())
+        // The list is lazy: scroll each expected item into composition before asserting it.
+        composeRule.onNodeWithTag("projects_list").performScrollToNode(hasText("${ProjectTemplate.entries.size} total", substring = true))
         assertTrue(composeRule.onAllNodesWithText("${ProjectTemplate.entries.size} total", substring = true).fetchSemanticsNodes().isNotEmpty())
+        composeRule.onNodeWithTag("projects_list").performScrollToNode(hasText("Demo_4", substring = true))
+        assertTrue(composeRule.onAllNodesWithText("Demo_4", substring = true).fetchSemanticsNodes().isNotEmpty())
     }
 
     /** Style/theme switches rebuild the tree; retry and reopen the section if the node vanished. */
