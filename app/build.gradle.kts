@@ -206,3 +206,10 @@ tasks.register<CheckArtApisTask>("checkArtApis") {
   apkFile.set(layout.buildDirectory.file("outputs/apk/debug/app-debug.apk"))
   reportFile.set(layout.buildDirectory.file("reports/checkArtApis.txt"))
 }
+
+// kotlinc-android (PranavPurwar) is a fat jar that already contains JNA and javax.inject.
+// Drop the separate copies so checkDuplicateClasses / mergeJavaResource pass.
+configurations.configureEach {
+  exclude(group = "net.java.dev.jna")
+  exclude(group = "javax.inject", module = "javax.inject")
+}
