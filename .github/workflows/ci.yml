@@ -47,6 +47,10 @@ jobs:
         run: ./gradlew :app:assembleDebug --no-daemon
       - name: Verify ART API Reachability
         run: ./gradlew :app:checkArtApis --no-daemon
+      - name: Print Test Failures
+        if: failure()
+        run: |
+          for f in $(grep -rl "<failure" --include='*.xml' . 2>/dev/null | grep test-results); do echo "== $f"; grep -A12 "<failure" "$f" | head -40; done
       - name: Upload Reports
         if: always()
         uses: actions/upload-artifact@v4

@@ -413,7 +413,7 @@ class AgentEngine(
                     if (res.ok) {
                         "AAB BUILD SUCCEEDED in ${res.durationMs} ms: ${res.aabPath} (${res.sizeBytes} bytes)."
                     } else {
-                        "AAB BUILD FAILED: ${res.issues.firstOrNull()?.message ?: res.logTail.takeLast(15).joinToString("\n")}"
+                        "AAB BUILD FAILED: ${res.message.ifBlank { res.logTail.takeLast(15).joinToString("\n") }}"
                     }
                 }
                 "git_commit" -> {

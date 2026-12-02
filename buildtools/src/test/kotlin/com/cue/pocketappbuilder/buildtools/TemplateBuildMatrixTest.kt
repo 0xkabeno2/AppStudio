@@ -49,19 +49,19 @@ class TemplateBuildMatrixTest {
                     assertNotNull("Gradle sync failed for ${tpl.id}/$style", imported)
 
                     val variant = pab.resolveVariant("debug")
-                    val manifestXml = File(projectDir, "app/src/main/AndroidManifest.xml").readText()
-                    val merged = SimpleManifestMerger.merge(
-                        appManifestXml = manifestXml,
-                        packageName = variant.effectiveApplicationId,
+                    val mergedFile = SimpleManifestMerger.merge(
+                        appManifestFile = File(projectDir, "app/src/main/AndroidManifest.xml"),
                         libraryManifests = emptyList(),
-                        minSdk = pab.minSdk,
-                        targetSdk = pab.targetSdk,
+                        applicationId = variant.effectiveApplicationId,
+                        outputFile = File(projectDir, ".pab/merged/AndroidManifest.xml").apply { parentFile?.mkdirs() },
+                        minSdkVersion = pab.minSdk,
+                        targetSdkVersion = pab.targetSdk,
                         manifestPlaceholders = variant.manifestPlaceholders,
                     )
-                    assertTrue(merged.mergedXml.contains(variant.effectiveApplicationId))
+                    assertTrue(mergedFile.readText().contains(variant.effectiveApplicationId))
 
                     val genDir = File(projectDir, ".pab/gen")
-                    val bc = BuildConfigGenerator.generate(genDir, pab, variant)
+                    val bc = BuildConfigGenerator.generate(genDir, pab, "debug")
                     assertTrue(bc.exists())
                     assertTrue(bc.readText().contains("APPLICATION_ID"))
                 }
