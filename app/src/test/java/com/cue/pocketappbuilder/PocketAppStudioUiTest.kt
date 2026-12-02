@@ -57,8 +57,7 @@ class PocketAppStudioUiTest {
             composeRule.waitForIdle()
         }
 
-        openSettingsSection("cache")
-        composeRule.onNodeWithTag("settings_view_diagnostic_button").performScrollTo().performClick()
+        clickInSection("cache", "settings_view_diagnostic_button")
         composeRule.waitUntil(timeoutMillis = 5_000) {
             composeRule.onAllNodesWithText("Diagnostic Report").fetchSemanticsNodes().isNotEmpty()
         }
@@ -128,7 +127,7 @@ class PocketAppStudioUiTest {
     private fun clickInSection(rowKey: String, tag: String) {
         repeat(3) { attempt ->
             composeRule.waitForIdle()
-            if (composeRule.onAllNodesWithTag(tag).fetchSemanticsNodes().isEmpty()) openSettingsSection(rowKey)
+            if (attempt > 0 || composeRule.onAllNodesWithTag(tag).fetchSemanticsNodes().isEmpty()) runCatching { openSettingsSection(rowKey) }
             val ok = runCatching { composeRule.onNodeWithTag(tag).performScrollTo().performClick() }.isSuccess
             if (ok) { composeRule.waitForIdle(); return }
             if (attempt == 2) composeRule.onNodeWithTag(tag).performScrollTo().performClick()
