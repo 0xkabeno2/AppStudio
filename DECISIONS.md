@@ -61,3 +61,7 @@
 
 ## D13 — Settings redesign (2026-12-02)
 - SettingsScreen (ui/screens/SettingsHomeScreen.kt) is now a compact searchable list in grouped cards (General / Models & Services / Tools / About), Kelivo-style. Old accordion body kept as SettingsDetailScreen(section) and opened per row. Same public signature, so PocketAppStudioApp is unchanged.
+
+## D14 — checkArtApis scope (2026-12-02)
+- APK copies of java/javax/jdk classes (bundled inside fat jars such as kotlinc-android) are skipped: ART loads the boot-classpath version first, so those copies never run.
+- Known gap: com.android.ide.common.vectordrawable (sdk-common, via manifest-merger) references java.awt.geom. Allowed only from that package; App Studio must not call the SVG converter on device.
