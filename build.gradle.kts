@@ -14,12 +14,15 @@ plugins {
 // with IncompatibleClassChangeError on the -android one. Ask for the JRE flavor
 // everywhere (ART has java.util.function since API 24; minSdk is 26).
 subprojects {
+  // Only resolvable classpaths: dependency-scope configurations reject attribute changes.
   configurations.configureEach {
-    attributes {
-      attribute(
-        TargetJvmEnvironment.TARGET_JVM_ENVIRONMENT_ATTRIBUTE,
-        objects.named(TargetJvmEnvironment::class.java, TargetJvmEnvironment.STANDARD_JVM),
-      )
+    if (isCanBeResolved && !isCanBeConsumed) {
+      attributes {
+        attribute(
+          TargetJvmEnvironment.TARGET_JVM_ENVIRONMENT_ATTRIBUTE,
+          objects.named(TargetJvmEnvironment::class.java, TargetJvmEnvironment.STANDARD_JVM),
+        )
+      }
     }
   }
 }
