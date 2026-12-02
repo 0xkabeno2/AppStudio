@@ -45,6 +45,7 @@ class KotlincCompilerTest {
         val candidates = listOf(
             File("app/src/main/assets/kotlinc/kotlin-stdlib-2.4.0.jar"),
             File("../app/src/main/assets/kotlinc/kotlin-stdlib-2.4.0.jar"),
+            File("../app/build/generated/assets/kotlinc/kotlinc/kotlin-stdlib-2.4.0.jar"),
             File("/tmp/kotlin-stdlib-2.4.0.jar"),
         )
         return candidates.firstOrNull { it.exists() }
@@ -55,6 +56,7 @@ class KotlincCompilerTest {
         val candidates = listOf(
             File("app/src/main/assets/kotlinc/kotlin-stdlib-2.4.0.dex.zip"),
             File("../app/src/main/assets/kotlinc/kotlin-stdlib-2.4.0.dex.zip"),
+            File("../app/build/generated/assets/kotlinc/kotlinc/kotlin-stdlib-2.4.0.dex.zip"),
             File("/tmp/kotlin-stdlib-2.4.0.dex.zip"),
         )
         return candidates.firstOrNull { it.exists() }

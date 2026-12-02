@@ -38,3 +38,8 @@ dependencies {
     testImplementation(libs.robolectric)
     testImplementation(libs.kotlinx.coroutines.test)
 }
+
+// KotlincCompilerTest needs the stdlib jar + pre-dexed zip that :app generates.
+tasks.withType<Test>().configureEach {
+    dependsOn(":app:prepareBundledKotlincStdlib")
+}
