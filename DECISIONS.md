@@ -1,0 +1,63 @@
+# Architecture & Implementation Decisions
+
+## D1 — Toolchain Pinning & Build-Time Verification
+- **Decision:** Pinned exact SHA-256 checksums for `libaapt2.so` (arm64-v8a & x86_64 from `lzhiyong/android-sdk-tools` 35.0.2), `ecj-3.18.0.jar`, `r8-9.5.29.jar`, `apksig-9.5.1.jar`, `platform-36_r02.zip`, extracted `android.jar`, and `core-lambda-stubs.jar`. Verified `platform-36_r02.zip` pin as exact 64 hex chars (`37607369a28c5b640b3a7998868d45898ebcb777565a0e85f9acf36f29631d2e`) with a dedicated unit test asserting 64 lowercase hex format on all pins.
+- **Why:** Prevents silent supply-chain drift or corrupt partial downloads, and lets the user keep already-downloaded zips without redundant re-download if valid.
+- **Alternative Considered:** Bundle `android.jar` inside the APK (~40 MB). Rejected to keep APK lean and comply with Android SDK license acceptance on device.
+
+## D2 — `core-lambda-stubs.jar` Base64 Retrieval & Pre-Dex Mode (`r8:9.5.29`)
+- **Decision:** `SdkDownloader` fetches `core-lambda-stubs.jar` from `android.googlesource.com/.../tools/core-lambda-stubs.jar?format=TEXT` and Base64-decodes it before SHA-256 verification. `D8Dexer` uses `OutputMode.DexFilePerClassFile` (instead of removed `OutputMode.DexArchive` in R8 9.5.29) for intermediate `.zip` pre-dex caches.
+- **Why:** Empirically verified against live AOSP Gitiles HTTP output and `javap` inspection of `r8-9.5.29.jar`.
+- **Alternative Considered:** Bundle static lambda stubs binary inside assets. Rejected so every SDK artifact remains auditable and user-repairable via URL + pin.
+
+## D3 — Lazy Reachability-Only `checkArtApis` Verifier
+- **Decision:** `CheckArtApisTask` (`buildSrc`) builds a shallow class-header map first, walks BFS strictly from app/toolchain entry roots (`com.cue.pocketappbuilder.*`, `ECJ Main`, `D8`, `ApkSigner`), caches PASS results by DEX + `android.jar` SHA-256, and stops cleanly at a 9-minute deadline. `buildSrc` forces `com.google.guava:guava:33.4.0-jre` to avoid transitive Guava downgrade conflicts with AGP.
+- **Why:** Scanning every instruction of ~41k classes in `ecj` + `r8` + `apksig` eagerly timed out; lazy reachability walks actual runtime paths in seconds.
+- **Alternative Considered:** Skip static bytecode checks entirely. Rejected because missing ART APIs in ECJ/R8/apksig would fail late on the Moto G54.
+
+## D4 — Single Process IDE + Keystore AES-GCM AAD Binding + Network Allowlist
+- **Decision:** Encrypted AI API keys use Android Keystore AES-256-GCM with the secret name bound as Associated Authenticated Data (AAD), with an injection seam (`SecretCipher` / `InMemoryAesGcmCipher`) for deterministic JVM tests. Outbound OkHttp calls share `NetworkAllowlistInterceptor` enforcing HTTPS (allowing `localhost`/`127.0.0.1` only for `MockWebServer` tests) and strict host allowlisting.
+- **Why:** Prevents cross-key ciphertext substitution and guarantees no unapproved domains or cleartext traffic leave the device.
+- **Alternative Considered:** Plaintext DataStore or EncryptedSharedPreferences (deprecated in AndroidX Security). Rejected for modern Keystore cipher + DataStore separation.
+
+## D5 — M6 Kotlin On-Device Compiler Status (SUPERSEDED 2026-12-02: real K2JVMCompiler via PranavPurwar kotlinc-android 2.4.0 is wired in kotlinc/KotlincRunner.kt; the "not available yet" note below is stale) (`:kotlinc` Process Service)
+- **Decision:** Implemented isolated `KotlinCompilerService` declared in `AndroidManifest.xml` with `android:process=":kotlinc"` and `KotlinCompilerHook` interface in `OnDeviceBackend`. Marked Kotlin on-device compilation as `"not available yet"` at runtime without shipping an unverified multi-megabyte `kotlin-compiler-embeddable` JAR inside `:kotlinc`.
+- **Why:** No Android Emulator or physical ART device exists in the cloud build container to verify `kotlin-compiler-embeddable:2.0.21` Shadow relocation under ART; shipping an untested embeddable compiler would bloat the APK and risk hidden `java.lang.management` / `javax.*` runtime traps on Moto G54.
+- **Alternative Considered:** Embed unverified `kotlin-compiler-embeddable` with stubbed `java.*` classes. Strictly forbidden by engineering policy and project spec.
+
+## D6 — M7 16 KB ELF Page Size Status & `aapt2` Native Packaging
+- **Decision:** Shipped `libaapt2.so` (`lzhiyong/android-sdk-tools` 35.0.2) in `app/src/main/jniLibs/arm64-v8a/` and `app/src/debug/jniLibs/x86_64/` with `useLegacyPackaging = true` and `extractNativeLibs = true`. `ElfInspector` checks OS `_SC_PAGESIZE` vs ELF `PT_LOAD` segment `p_align` at runtime and surfaces exact guidance.
+- **Why:** Moto G54 (Android 16, 4 KB pages) runs `0x1000`-aligned `aapt2` cleanly. Recompiling `aapt2` with NDK r27+ (`-Wl,-z,max-page-size=16384`) is blocked in this cloud container because neither NDK nor emulator/ADB is installed. `ApkZipAligner` already aligns output APK `.so` entries to 16,384 bytes for apps built *by* Pocket App Studio.
+- **Alternative Considered:** Claim 16 KB `aapt2` support without NDK rebuild. Rejected; documented honestly in `BLOCKERS.md` and Settings/Toolchain diagnostics.
+
+## D7 — Preserve AI Studio Signing Config in `app/build.gradle.kts`
+- **Decision:** Kept the template's `signingConfigs` (`release` reading `KEYSTORE_PATH` / `STORE_PASSWORD` / `KEY_PASSWORD`, and `debugConfig` using `debug.keystore`) untouched in `app/build.gradle.kts`, while reading `APP_VERSION_NAME` / `APP_VERSION_CODE` from `gradle.properties`.
+- **Why:** Required by the AI Studio build system so debug APKs stay compatible and no keystore config is broken.
+- **Alternative Considered:** Replacing with custom `PAS_KEYSTORE_*` env vars in `app/build.gradle.kts`. Documented for CI/external release builds in `.github/workflows/release.yml` while keeping `KEYSTORE_PATH`/`STORE_PASSWORD`/`KEY_PASSWORD`.
+
+## D8 — Deterministic Pre-Dexed `kotlin-stdlib-2.4.0` Asset Generation (P0.1)
+- **Decision:** Replaced static binary copies in `assets/kotlinc/` with `PrepareKotlincStdlibTask` in `buildSrc`, verifying `kotlin-stdlib-2.4.0.jar` SHA-256, dexing via `D8 --release --min-api 21`, writing timestamp-normalized `kotlin-stdlib-2.4.0.dex.zip` (`d9b73a0b2a5cfa1c4f4778400a179d2408e59fc067fea168af9c581479eeb3db`), and registering it as a generated assets directory wired to `preBuild`.
+- **Why:** Guarantees reproducible builds and exact hash verification without committing binary blobs into source control.
+- **Alternative Considered:** Downloading `kotlin-stdlib` on device at runtime. Rejected to keep offline Kotlin builds reliable out of the box.
+
+## D9 — Gradle 9.3.1 Wrapper, Ephemeral CI Keystore, and GitHub Releases (P0.2–P0.4)
+- **Decision:** Generated Gradle 9.3.1 wrapper (`gradlew`, `gradlew.bat`, `gradle-wrapper.jar`) matching `gradle-wrapper.properties`, generated `debug.keystore` via `keytool` in CI/release workflows if missing, added `:kotlinc:testDebugUnitTest` to `ci.yml`, and configured `softprops/action-gh-release@v2` + `SHA256SUMS` on `v*` tags in `release.yml`.
+- **Why:** GitHub Actions runners check out the repo without a pre-existing `debug.keystore` or global `gradle` binary guarantees.
+- **Alternative Considered:** Committing `debug.keystore` binary to git. Rejected cleanly in favor of `keytool` generation during CI.
+
+## D10 — Android `manifest-merger:32.1.1` Replacing Manual DOM Merger (P0.5)
+- **Decision:** Replaced the manual DOM loop in `SimpleManifestMerger` with `com.android.tools.build:manifest-merger:32.1.1` (`ManifestMerger2` + `Feature.REMOVE_TOOLS_DECLARATIONS`), passing `minSdkVersion`/`targetSdkVersion` from `PabConfig` and adding `Lcom/android/manifmerger/` to `CheckArtApisTask`.
+- **Why:** Properly handles `tools:node`, `tools:replace`, `tools:remove`, `<uses-feature>`, `<property>`, `<uses-sdk>`, and nested `<provider>/<meta-data>` merging (e.g., `androidx.startup`).
+- **Alternative Considered:** Extending manual DOM merging. Retained only as a documented fallback if GitHub Actions `:app:checkArtApis` flags any non-ART API inside `manifest-merger`.
+
+## D11 — KMP `available-at`, Attribute Ranking, BOM `import`/Platform, V1 Signing, `BuildConfig`, and `repos` (P0.6–P0.9)
+- **Decision:** Upgraded `PomParser` & `MavenResolver` with variant attribute scoring (`java-runtime` + `androidJvm` > `jvm`, rejecting `sources`/`documentation`/`native`/`js`/`wasm`), `available-at` redirect resolution, recursive `<dependencyManagement>` `<scope>import</scope>` BOM expansion, and Gradle `platform` BOM resolution. Updated `ApkSigningManager` to enable V1 signing when `minSdk < 24`, added `BuildConfigGenerator` writing `<pkg>/BuildConfig.java` into `gen/` before compilation, and added `repos` + `buildConfigFields` to `PabConfig` wired through `HostAllowlistRegistry.allowMavenRepositoryUrls`.
+- **Why:** Required for modern AndroidX/KMP artifacts, API 21–23 device compatibility, standard `BuildConfig.*` constants, and JitPack/custom repositories.
+- **Alternative Considered:** Leaving KMP/BOM resolution partial or hardcoding `minSdk = 26` signing. Rejected to ensure real library parity.
+
+## D12 — License: AGPL-3.0 (2026-12-02, changed from GPL-3.0 same day)
+- Owner approved relicensing to AGPL-3.0 at 14:07 CET so RikkaHub (AGPL-3.0) code can be reused with notices. Earlier GPL-3.0 note below is superseded.
+- Owner decision: Pocket App Studio is open source under GPL-3.0 (LICENSE at repo root). Code from GPL-3.0 IDEs (Sketchware Pro, CodeAssist, AndroidIDE, Cosmic IDE) may be reused with their notices kept. Open check: ECJ (EPL-2.0) compatibility. Reusing RikkaHub (AGPL-3.0) code would require relicensing to AGPL-3.0: owner has NOT decided; until then the Kelivo/RikkaHub look is recreated from scratch.
+
+## D13 — Settings redesign (2026-12-02)
+- SettingsScreen (ui/screens/SettingsHomeScreen.kt) is now a compact searchable list in grouped cards (General / Models & Services / Tools / About), Kelivo-style. Old accordion body kept as SettingsDetailScreen(section) and opened per row. Same public signature, so PocketAppStudioApp is unchanged.

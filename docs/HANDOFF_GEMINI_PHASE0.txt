@@ -1,0 +1,16 @@
+HANDOFF_NEXT_AGENT.txt — Pocket App Studio
+
+DONE:
+- Phase 0.1: Bundled kotlin-stdlib-2.4.0.jar + deterministic D8-dexed kotlin-stdlib-2.4.0.dex.zip (SHA-256 d9b73a0b2a5cfa1c4f4778400a179d2408e59fc067fea168af9c581479eeb3db) via buildSrc PrepareKotlincStdlibTask wired to preBuild & generated assets; added Robolectric test KotlincStdlibExtractionTest.
+- Phase 0.2: Generated Gradle 9.3.1 wrapper (gradlew, gradlew.bat, gradle/wrapper/gradle-wrapper.jar) and switched ci.yml / release.yml to ./gradlew.
+- Phase 0.3: Added keytool debug.keystore generation in ci.yml and release.yml when missing.
+- Phase 0.4: Added :kotlinc:testDebugUnitTest to ci.yml; updated release.yml with permissions: contents: write, SHA256SUMS, and softprops/action-gh-release@v2 on v* tags.
+- Phase 0.5: Replaced SimpleManifestMerger DOM implementation with com.android.tools.build:manifest-merger:32.1.1 (ManifestMerger2), added Lcom/android/manifmerger/ to CheckArtApisTask, updated NOTICE & THIRD_PARTY.md, added tools:node/replace/remove tests.
+- Phase 0.6: Upgraded PomParser & MavenResolver for KMP .module variant attribute ranking (java-runtime + androidJvm/jvm), available-at redirects, POM <scope>import</scope> BOMs, and Gradle platform BOMs; added MockWebServer tests.
+- Phase 0.7: Enabled V1 signing in ApkSigningManager when minSdk < 24 and passed pab.minSdk from OnDeviceBackend; added V1 verification test.
+- Phase 0.8: Added BuildConfigGenerator + PabConfig.buildConfigFields and wired <package>.BuildConfig.java generation after aapt2 link; added ECJ compilation test.
+- Phase 0.9: Added configurable repos to PabConfig + HostAllowlistRegistry.allowMavenRepositoryUrls + MavenResolver repository override; added unit tests.
+
+NEXT:
+- Confirm GitHub Actions CI passes (./gradlew :core:testDebugUnitTest :deps:testDebugUnitTest :buildtools:testDebugUnitTest :ai:testDebugUnitTest :kotlinc:testDebugUnitTest :app:testDebugUnitTest :app:assembleDebug :app:checkArtApis).
+- Wait for owner approval to begin Phase 1 (1.1 Jetpack Compose on-device first).

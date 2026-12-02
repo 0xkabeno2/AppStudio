@@ -1,0 +1,28 @@
+Pocket App Studio
+Copyright (c) 2026 Pocket App Studio Contributors
+Licensed under the GNU Affero General Public License v3.0 (AGPL-3.0-only). See LICENSE.
+
+This application incorporates third-party open-source components:
+
+1. PranavPurwar/kotlinc-android (2.4.0)
+   https://github.com/PranavPurwar/kotlinc-android
+   Licensed under the Apache License, Version 2.0.
+   Based on Cosmic-IDE/kotlinc-android and JetBrains Kotlin Compiler.
+
+2. JetBrains Kotlin Compiler & kotlin-stdlib (2.4.0)
+   Licensed under the Apache License, Version 2.0.
+
+3. PranavPurwar/javac-android & Cosmic-IDE/kotlinc-android:jaxp
+   Licensed under the Apache License, Version 2.0 / GPLv2 with Classpath Exception (OpenJDK).
+
+4. Eclipse JDT Core Batch Compiler (ECJ 3.18.0)
+   Licensed under the Eclipse Public License v2.0 (EPL-2.0).
+
+5. Google R8 / D8 (9.5.29) & Android apksig (9.5.1)
+   Licensed under BSD-3-Clause / Apache License, Version 2.0.
+
+6. AAPT2 (lzhiyong/android-sdk-tools 35.0.2) & core-lambda-stubs
+   Licensed under Apache License, Version 2.0.
+
+7. Android Manifest Merger (`com.android.tools.build:manifest-merger:32.1.1`)
+   Licensed under Apache License, Version 2.0 (Android Open Source Project).

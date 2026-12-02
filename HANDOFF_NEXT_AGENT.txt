@@ -1,0 +1,78 @@
+=====================================================================
+READ FIRST — HANDOFF TO NEXT AGENT (Nabil's VPS + GitHub Hark account)
+Written by Hark, 2026-12-02 ~12:50 CET. Supersedes docs/HANDOFF_GEMINI_PHASE0.txt.
+=====================================================================
+
+0. WHAT HARK CHANGED IN THIS ZIP (code only, NOT compiled, NOT tested)
+- gradle/libs.versions.toml: miuix 0.8.5 -> 0.8.8 (latest on Maven Central 2026-12-02). Check API breaks in theme/Theme.kt and StudioUiKit.kt.
+- NEW ui/screens/SettingsHomeScreen.kt: Kelivo/RikkaHub-style Settings. Search bar + grouped rounded cards
+  (General: color mode, style, workspace mode, replay guide | Models & Services: providers, default model, agent |
+  Tools: toolchain, dependencies & cache, signing keys, diagnostics | About: licenses). Same SettingsScreen
+  signature, so PocketAppStudioApp.kt is untouched. Rows open the old controls one section at a time.
+- ui/screens/SettingsAndToolchainScreens.kt: old SettingsScreen renamed to internal SettingsDetailScreen(section, ...);
+  each accordion shows only for its SettingsSection; header hidden. Accordions start expanded.
+  -> PocketAppStudioUiTest / any test clicking "accordion_appearance" etc. must first click "settings_row_style"
+     (or other settings_row_* tags). Update those tests.
+- NEW ui/starter/LiveStarterScreen.kt: requirement E UI (split screen: streaming reasoning/plan/code on top,
+  live preview + Material You/MIUIX toggle below, Install button when APK ready, composer with voice). Pure UI,
+  NOT wired yet.
+- NEW service/LivePreviewHost.kt: DexClassLoader + private AssetManager preview of a built (uninstalled) APK via a
+  generated `<pkg>.PocketPreviewEntry.createView(Context): View`. Skeleton, NOT wired.
+- LICENSE (GPL-3.0) added at root. DECISIONS.md: D5 marked superseded (kotlinc is real), D12 license, D13 settings.
+- docs/design/*.jpg: Kelivo screenshots = the target look (dark teal, search settings, grouped cards, side drawer
+  with chat history, rounded composer with tool chips, model name under the title).
+
+1. OWNER RULES (strict)
+- Never claim anything works on a device. VPS + GitHub Actions CI are the build/test bench; Nabil tests on his phone (Moto G54, Android 16).
+- No tag / GitHub Release until Nabil says "release". Push builds only when he says "build"/"go". Recap first, short replies, absolute dates.
+- Don't touch the signingConfigs block in app/build.gradle.kts (KEYSTORE_PATH / STORE_PASSWORD / KEY_PASSWORD; debug.keystore made by keytool in CI).
+- License AGPL-3.0 (Nabil approved 2026-12-02 14:07 CET). GPL/AGPL IDE code (Sketchware Pro, CodeAssist, AndroidIDE, Cosmic IDE, RikkaHub) may be reused with notices. Record every source in NOTICE + app/src/main/assets/THIRD_PARTY.md; everything must pass :app:checkArtApis.
+
+2. STATE OF THE CODE BEFORE HARK (Gemini, unverified)
+Phase 0 complete in code (stdlib asset task, wrapper, CI keystore, CI tests+assemble+checkArtApis, release.yml on v* tags,
+ManifestMerger2 32.1.1, KMP/BOM resolution, V1 signing <24, BuildConfig, configurable repos).
+Also written: Compose plugin bridge (KotlincRunner enableCompose), R8Shrinker, AabBuilder (custom, no bundletool),
+LocalModuleCompiler, GradleProjectSync, JarSymbolIndexer, LayoutPreviewService (simple XML parser), crash receiver,
+SafProjectSync, CacheHygieneManager, GitManager (GitHub REST, no JGit), Gemini preset + image attach, StudioMode
+STARTER/AGENT/ADVANCED, UiStyle MATERIAL_YOU/MIUIX, Starter hub, onboarding wizard, voice input, recipes, feature
+blocks, screen builder, plain-error explainer, smart permissions, icon tools, undo snapshots, publish checklist,
+AI quota tracker, UI tester accessibility service. ~4.6k new lines never compiled.
+
+3. YOUR TASKS, IN ORDER
+ 1. Create/push repo (name from Nabil) on a working branch. No tag.
+ 2. VPS: JDK 21, Android SDK (cmdline-tools, platforms;android-36, build-tools 36), NDK r27+ (for step 8).
+    Run: ./gradlew :core:testDebugUnitTest :deps:testDebugUnitTest :buildtools:testDebugUnitTest :ai:testDebugUnitTest
+         :kotlinc:testDebugUnitTest :app:testDebugUnitTest :app:assembleDebug :app:checkArtApis
+    Fix every compile/test error until green; then confirm GitHub CI green. Biggest known risk: manifest-merger
+    failing checkArtApis (fallback: DOM element merge in SimpleManifestMerger).
+ 3. Wire the live Starter page: add SubScreen/route LIVE_STARTER (Starter mode's main screen + "Build with AI" entry),
+    StudioViewModel.liveState: StateFlow<LiveStarterState>; feed it from AgentEngine streaming (reasoning/plan/code chunks)
+    and OnDeviceBackend stage logs; on success set apkReady and load preview via LivePreviewHost (move to android:process=":preview");
+    Install button -> existing installer. Templates: generate <pkg>.PocketPreviewEntry. Hot-reload on each "change something".
+ 4. Finish the Kelivo look across the whole Studio: dark teal palette option, side drawer (projects/chats history,
+    profile + settings at bottom), rounded composer with tool chips, model name under screen title, grouped cards
+    everywhere; keep both styles (MIUIX 0.8.8 + Material You/M3 Expressive, dynamic color, light/dark).
+ 5. Built apps: same 2 styles selectable at creation (Starter flow: name -> auto package -> icon -> style -> recipe or describe
+    -> Build & Run) and switchable later (pab.json uiStyle).
+ 6. Library swaps: sora-editor (code editor + TextMate), JGit (real clone/pull/branch), bundletool (build/validate AAB),
+    proteus or the preview host for layout preview.
+ 7. Public free templates (download on VPS, convert to recipes, credit in THIRD_PARTY.md): android/compose-samples
+    (JetNews, Jetchat, Jetsnack, Jetcaster, Reply, JetLagged), android/nowinandroid, android/architecture-samples,
+    material-components-android catalog, miuix example app. All Apache-2.0.
+ 8. 16 KB page-size aapt2 rebuild (NDK r27+).
+ 9. Update this file + DECISIONS.md with what's really done. Report to Nabil: CI status, what changed, what's left.
+    Debug APK only if he asks; release only on "release".
+
+4. FULL REQUIREMENTS LIST (approved by Nabil)
+5. PENDING OWNER REQUIREMENTS (all approved)
+A. Settings: clean and very compact, grouped cards: Appearance, AI, Build, and one Tools card (SDK/toolchain, pinned components, dependencies & Maven cache, signing keys, diagnostics/crash report), each tool its own sub-screen.
+B. Studio in exactly 2 styles: MIUIX (latest) and Material You (M3 Expressive, dynamic color, light/dark).
+C. Every new built app offers the same 2 styles; switchable later.
+D. Modes: Starter (name, auto package, icon, style, recipe or describe, Build & Run; no code words), Agent (AI builds from text/voice/images with plan approval and auto-fix), Advanced (full IDE).
+E. Live Starter page: split screen, user describes the app, AI reasoning/plan/code stream live on top, the app appears live underneath via an in-studio preview process (DexClassLoader + themed context, or proteus) without reinstalling; one tap installs the real APK at the end.
+F. Seed recipes/templates from Apache-2.0 sources: android/compose-samples (JetNews, Jetchat, Jetsnack, Jetcaster, Reply, JetLagged), android/nowinandroid, material-components-android catalog, miuix example app; record sources in THIRD_PARTY.md.
+Plus the 24 non-coder features of Phase 1C (describe-to-build, voice, sketch-to-screen, recipes, drag-and-drop builder, feature blocks, change by talking, undo timeline, auto-fix, plain errors, smart permissions, icon/splash maker, setup wizard, live preview both styles, one-tap run, crash helper, test-as-user, publish checklist, APK share/QR + update check, forced key backup, one-tap GitHub, long-press explain, Starter tips, AI quota meter).
+
+## H. Kelivo-style look (Nabil, 2026-12-02 12:31 CET, screenshots in files/uploads/14691[5-7]-*.jpg)
+Nabil loves Kelivo (github.com/Chevey339/kelivo: Flutter/Dart, AGPL-3.0, UI modeled on RikkaHub). Wants App Studio to look/work like it: searchable grouped Settings (General / Models & Services: providers, default model, search, TTS, MCP, workspace, scheduled tasks, skills, memory, phone control), side drawer with assistant + chat history, clean chat composer with tool chips, model subtitle in header.
+Plan: Kelivo is Flutter, can't be the base. RikkaHub (github.com/rikkahub/rikkahub, Kotlin + Compose + M3 Expressive, plain AGPL-3.0 since 2026-07) is the native source of the same design. Pending Nabil: relicense app AGPL-3.0 to copy RikkaHub code, or recreate the look ourselves under GPL-3.0.

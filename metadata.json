@@ -1,0 +1,6 @@
+{
+  "name": "Pocket App Studio",
+  "description": "On-device Android app IDE, compiler toolchain (aapt2, ECJ, D8, apksig), Maven/AAR resolver, and OpenAI-compatible AI coding agent.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
