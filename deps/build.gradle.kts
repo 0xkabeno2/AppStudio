@@ -28,6 +28,9 @@ dependencies {
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.okhttp)
     implementation(libs.manifest.merger)
+    // manifest-merger exposes these only at runtime; its public API needs them to compile.
+    implementation(libs.android.tools.common)
+    implementation(libs.guava)
 
     testImplementation(libs.androidx.core)
     testImplementation(libs.junit)
