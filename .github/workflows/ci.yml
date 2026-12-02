@@ -53,7 +53,7 @@ jobs:
           for f in $(grep -rl "<failure" --include='*.xml' . 2>/dev/null | grep test-results); do echo "== $f"; grep -A12 "<failure" "$f" | head -40; done
       - name: Guava Insight
         if: failure()
-        run: ./gradlew :deps:dependencyInsight --dependency com.google.guava --configuration debugUnitTestRuntimeClasspath --no-daemon -q | head -60
+        run: ./gradlew :deps:dependencyInsight --dependency com.google.guava:guava --configuration debugUnitTestRuntimeClasspath --no-daemon -q | head -30
       - name: Upload Reports
         if: always()
         uses: actions/upload-artifact@v4

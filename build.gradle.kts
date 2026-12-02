@@ -8,20 +8,37 @@ plugins {
   alias(libs.plugins.google.services) apply false
 }
 
-// Guava's module metadata hands Android projects the -android flavor, whose
+// Guava's module metadata hands Android consumers its -android variants, whose
 // com.google.common.base.Supplier does not extend java.util.function.Supplier.
-// manifest-merger (com.android.tools) is built against the JRE flavor and crashes
-// with IncompatibleClassChangeError on the -android one. Ask for the JRE flavor
-// everywhere (ART has java.util.function since API 24; minSdk is 26).
+// manifest-merger (com.android.tools) is built against the JRE flavor and fails
+// with IncompatibleClassChangeError on the -android one. AGP forces the consumer
+// attribute to "android", so swap Guava's variant labels instead: Android
+// classpaths then pick the JRE jars (ART has java.util.function since API 24;
+// minSdk is 26).
 subprojects {
-  // Only resolvable classpaths: dependency-scope configurations reject attribute changes.
-  configurations.configureEach {
-    if (isCanBeResolved && !isCanBeConsumed) {
-      attributes {
-        attribute(
-          TargetJvmEnvironment.TARGET_JVM_ENVIRONMENT_ATTRIBUTE,
-          objects.named(TargetJvmEnvironment::class.java, TargetJvmEnvironment.STANDARD_JVM),
-        )
+  dependencies {
+    components {
+      withModule("com.google.guava:guava") {
+        listOf("jreApiElements", "jreRuntimeElements").forEach { v ->
+          withVariant(v) {
+            attributes {
+              attribute(
+                TargetJvmEnvironment.TARGET_JVM_ENVIRONMENT_ATTRIBUTE,
+                objects.named(TargetJvmEnvironment::class.java, TargetJvmEnvironment.ANDROID),
+              )
+            }
+          }
+        }
+        listOf("androidApiElements", "androidRuntimeElements").forEach { v ->
+          withVariant(v) {
+            attributes {
+              attribute(
+                TargetJvmEnvironment.TARGET_JVM_ENVIRONMENT_ATTRIBUTE,
+                objects.named(TargetJvmEnvironment::class.java, TargetJvmEnvironment.STANDARD_JVM),
+              )
+            }
+          }
+        }
       }
     }
   }
