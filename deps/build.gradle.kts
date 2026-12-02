@@ -4,7 +4,7 @@ plugins {
 
 android {
     namespace = "com.cue.pocketappbuilder.deps"
-    compileSdk = 36
+    compileSdk = 37
 
     defaultConfig {
         minSdk = 26

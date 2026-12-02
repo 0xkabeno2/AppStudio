@@ -15,7 +15,7 @@ val appVersionCode: Int = project.findProperty("APP_VERSION_CODE")?.toString()?.
 
 android {
   namespace = "com.cue.pocketappbuilder"
-  compileSdk { version = release(36) { minorApiLevel = 1 } }
+  compileSdk { version = release(37) }
 
   defaultConfig {
     applicationId = "pocket.app.studio"
