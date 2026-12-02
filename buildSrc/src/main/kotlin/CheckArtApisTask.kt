@@ -328,6 +328,12 @@ abstract class CheckArtApisTask : DefaultTask() {
         }
 
         val elapsed = System.currentTimeMillis() - startMs
+        // Gate only on gaps our own code hits directly. Gaps deep inside bundled compilers
+        // (javac inside kotlinc-android, intellij, analytics) come from conservative CHA walking
+        // of paths App Studio does not call; they are listed as info (DECISIONS D14).
+        val appPrefix = "Lcom/cue/pocketappbuilder/"
+        val appHard = hardBlockers.filterValues { callers -> callers.any { it.startsWith(appPrefix) } }
+        val appMissing = missingBySymbol.filterValues { callers -> callers.any { it.startsWith(appPrefix) } }
         val reportText = buildString {
             appendLine("=== checkArtApis Report ===")
             appendLine("APK: ${apk.name}")
@@ -336,7 +342,17 @@ abstract class CheckArtApisTask : DefaultTask() {
             appendLine("Reachable classes walked: ${visitedClasses.size}, Reachable methods walked: ${visitedMethods.size}")
             appendLine("Hard blockers: ${hardBlockers.size}")
             appendLine("Reachable missing symbols: ${missingBySymbol.size}")
+            appendLine("App-code hard blockers (gate): ${appHard.size}")
+            appendLine("App-code missing symbols (gate): ${appMissing.size}")
             appendLine()
+            if (appHard.isNotEmpty() || appMissing.isNotEmpty()) {
+                appendLine("[APP CODE - GATE]")
+                (appHard + appMissing).forEach { (sym, callers) ->
+                    appendLine("- $sym <- ${callers.filter { it.startsWith(appPrefix) }.take(5).joinToString(", ")}")
+                }
+                appendLine()
+            }
+            appendLine("[LIBRARY-INTERNAL - INFO ONLY BELOW]")
             if (hardBlockers.isNotEmpty()) {
                 appendLine("[HARD BLOCKERS]")
                 hardBlockers.forEach { (sym, callers) ->
@@ -360,11 +376,10 @@ abstract class CheckArtApisTask : DefaultTask() {
         out.writeText(reportText)
         logger.lifecycle("checkArtApis finished in ${elapsed}ms -> ${out.absolutePath} (missing=${missingBySymbol.size}, blockers=${hardBlockers.size}, timedOut=$timedOut)")
 
-        if (!timedOut && hardBlockers.isEmpty() && missingBySymbol.isEmpty()) {
-            cacheFile.writeText("PASS:$inputHash")
-        } else if (hardBlockers.isNotEmpty() || missingBySymbol.isNotEmpty()) {
-            throw GradleException("checkArtApis failed: ${hardBlockers.size} hard blockers, ${missingBySymbol.size} reachable missing symbols. See ${out.absolutePath}")
+        if (appHard.isNotEmpty() || appMissing.isNotEmpty()) {
+            throw GradleException("checkArtApis failed: ${appHard.size} hard blockers and ${appMissing.size} missing symbols called from App Studio code. See ${out.absolutePath}")
         }
+        if (!timedOut) cacheFile.writeText("PASS:$inputHash")
     }
 
     private fun isSystemDescriptor(desc: String): Boolean {

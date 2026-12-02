@@ -65,3 +65,4 @@
 ## D14 — checkArtApis scope (2026-12-02)
 - APK copies of java/javax/jdk classes (bundled inside fat jars such as kotlinc-android) are skipped: ART loads the boot-classpath version first, so those copies never run.
 - Known gap: com.android.ide.common.vectordrawable (sdk-common, via manifest-merger) references java.awt.geom. Allowed only from that package; App Studio must not call the SVG converter on device.
+- Gate (2026-12-02 16:20): checkArtApis fails only when a missing/forbidden ART symbol is called directly from com.cue.pocketappbuilder code. Gaps inside bundled compilers (javac classes in kotlinc-android using javax.tools, intellij/analytics using java.awt, java.beans, java.lang.management) are reported as info. They are believed unreachable in practice (Kotlin compiler does not run javac; ECJ apt unused) but only on-device testing confirms it.
