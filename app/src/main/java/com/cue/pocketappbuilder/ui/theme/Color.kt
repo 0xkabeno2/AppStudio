@@ -1,0 +1,73 @@
+package com.cue.pocketappbuilder.ui.theme
+
+import androidx.compose.ui.graphics.Color
+
+// Brand & Terminal Tokens (aligned with </> logo)
+val StudioObsidian = Color(0xFF0B1120)
+val StudioObsidianElevated = Color(0xFF131C31)
+val StudioObsidianBorder = Color(0xFF23324D)
+val StudioLogoCyan = Color(0xFF38BDF8)
+val StudioLogoCyanDeep = Color(0xFF0284C7)
+
+// Light Mode (Daylight Crisp Slate)
+val StudioLightPrimary = Color(0xFF0284C7)
+val StudioLightPrimaryContainer = Color(0xFFE0F2FE)
+val StudioLightOnPrimaryContainer = Color(0xFF0C4A6E)
+val StudioLightSecondary = Color(0xFF0F766E)
+val StudioLightSecondaryContainer = Color(0xFFCCFBF1)
+val StudioLightOnSecondaryContainer = Color(0xFF042F2E)
+val StudioLightTertiary = Color(0xFF4F46E5)
+val StudioLightBg = Color(0xFFF3F6FA)
+val StudioLightSurface = Color(0xFFFFFFFF)
+val StudioLightSurfaceLow = Color(0xFFF8FAFC)
+val StudioLightSurfaceVariant = Color(0xFFE8EEF5)
+val StudioLightOnSurface = Color(0xFF0F172A)
+val StudioLightOnSurfaceVariant = Color(0xFF475569)
+val StudioLightOutline = Color(0xFFCBD5E1)
+val StudioLightOutlineVariant = Color(0xFFE2E8F0)
+
+// Dark Mode (Midnight Obsidian IDE)
+val StudioDarkPrimary = Color(0xFF38BDF8)
+val StudioDarkOnPrimary = Color(0xFF06283D)
+val StudioDarkPrimaryContainer = Color(0xFF0C4A6E)
+val StudioDarkOnPrimaryContainer = Color(0xFFE0F2FE)
+val StudioDarkSecondary = Color(0xFF2DD4BF)
+val StudioDarkOnSecondary = Color(0xFF042F2E)
+val StudioDarkSecondaryContainer = Color(0xFF115E59)
+val StudioDarkOnSecondaryContainer = Color(0xFFCCFBF1)
+val StudioDarkTertiary = Color(0xFF818CF8)
+val StudioDarkBg = Color(0xFF0B1120)
+val StudioDarkSurface = Color(0xFF111827)
+val StudioDarkSurfaceHigh = Color(0xFF1E293B)
+val StudioDarkOnSurface = Color(0xFFF1F5F9)
+val StudioDarkOnSurfaceVariant = Color(0xFF94A3B8)
+val StudioDarkOutline = Color(0xFF334155)
+val StudioDarkOutlineVariant = Color(0xFF1E293B)
+
+// MIUIX (HyperOS-inspired) Tokens
+val MiuixLightAccent = Color(0xFF0D84FF)
+val MiuixLightBackground = Color(0xFFF7F7F7)
+val MiuixLightSurface = Color(0xFFFFFFFF)
+val MiuixLightSecondarySurface = Color(0xFFEFF1F5)
+val MiuixDarkAccent = Color(0xFF3B9BFF)
+val MiuixDarkBackground = Color(0xFF000000)
+val MiuixDarkSurface = Color(0xFF1C1C1E)
+val MiuixDarkSecondarySurface = Color(0xFF2C2C2E)
+
+// Semantic Status
+val StatusPassGreen = Color(0xFF10B981)
+val StatusWarnAmber = Color(0xFFF59E0B)
+val StatusFailRed = Color(0xFFEF4444)
+
+// Syntax Highlighting Palette
+val SyntaxKeywordLight = Color(0xFF0369A1)
+val SyntaxStringLight = Color(0xFF047857)
+val SyntaxCommentLight = Color(0xFF64748B)
+val SyntaxTypeLight = Color(0xFF4F46E5)
+val SyntaxNumberLight = Color(0xFFB45309)
+
+val SyntaxKeywordDark = Color(0xFF38BDF8)
+val SyntaxStringDark = Color(0xFF34D399)
+val SyntaxCommentDark = Color(0xFF94A3B8)
+val SyntaxTypeDark = Color(0xFFA78BFA)
+val SyntaxNumberDark = Color(0xFFFBBF24)

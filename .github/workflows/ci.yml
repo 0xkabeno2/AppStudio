@@ -1,0 +1,84 @@
+name: CI
+
+on:
+  push:
+    branches: [ main, master, wip ]
+  pull_request:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools'
+      - name: Restore Debug Keystore
+        env:
+          DEBUG_KEYSTORE_BASE64: ${{ secrets.DEBUG_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$DEBUG_KEYSTORE_BASE64" ]; then echo "$DEBUG_KEYSTORE_BASE64" | base64 -d > debug.keystore; fi
+      - name: Generate Debug Keystore
+        run: |
+          if [ ! -f debug.keystore ]; then
+            keytool -genkeypair -v \
+              -keystore debug.keystore \
+              -storepass android \
+              -alias androiddebugkey \
+              -keypass android \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -dname "CN=Android Debug,O=Android,C=US"
+          fi
+      - name: Validate Release Keystore Secrets
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then echo "No release keystore secret; skipping"; exit 0; fi
+          echo "$KEYSTORE_BASE64" | base64 -d > /tmp/rel.jks
+          keytool -list -keystore /tmp/rel.jks -storepass "$STORE_PASSWORD" -alias upload | grep -E "Alias name|Entry type|fingerprint" || true
+          keytool -list -v -keystore /tmp/rel.jks -storepass "$STORE_PASSWORD" -alias upload | grep -E "^Valid from" | head -1
+          # key password check: a self-export of the cert request needs the key password
+          keytool -certreq -keystore /tmp/rel.jks -storepass "$STORE_PASSWORD" -alias upload -keypass "$KEY_PASSWORD" -file /tmp/rel.csr > /dev/null
+          echo "Release keystore OK (alias upload, store + key password valid)"
+          rm -f /tmp/rel.jks /tmp/rel.csr
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+      - name: Ensure Gradle Wrapper Executable
+        run: chmod +x gradlew
+      - name: Run Unit & Robolectric Tests
+        run: ./gradlew :core:testDebugUnitTest :deps:testDebugUnitTest :buildtools:testDebugUnitTest :ai:testDebugUnitTest :kotlinc:testDebugUnitTest :app:testDebugUnitTest --no-daemon
+      - name: Assemble Debug APK
+        run: ./gradlew :app:assembleDebug --no-daemon
+      - name: Verify ART API Reachability
+        run: ./gradlew :app:checkArtApis --no-daemon
+      - name: Print Test Failures
+        if: failure()
+        run: |
+          for f in $(grep -rl "<failure" --include='*.xml' . 2>/dev/null | grep test-results); do echo "== $f"; grep -A12 "<failure" "$f" | head -40; done
+      - name: Guava Insight
+        if: failure()
+        run: ./gradlew :deps:dependencyInsight --dependency com.google.guava:guava --configuration debugUnitTestRuntimeClasspath --no-daemon -q | head -30
+      - name: Upload Reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ci-reports
+          path: |
+            app/build/reports/checkArtApis.txt
+            */build/reports/tests/
+      - name: Upload Debug APK
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-debug-apk
+          path: app/build/outputs/apk/debug/*.apk

@@ -1,0 +1,19 @@
+<resources>
+    <string name="app_name">Pocket App Studio</string>
+    <string name="tab_projects">Projects</string>
+    <string name="tab_agent">Agent</string>
+    <string name="tab_files">Files</string>
+    <string name="tab_build">Build</string>
+    <string name="tab_settings">Settings</string>
+    <string name="action_new_project">New Project</string>
+    <string name="action_import_zip">Import ZIP</string>
+    <string name="action_build">Build APK</string>
+    <string name="action_install">Install</string>
+    <string name="action_share">Share</string>
+    <string name="action_export">Export</string>
+    <string name="action_clean">Clean</string>
+    <string name="action_stop">Stop</string>
+    <string name="notification_channel_id">pocket_studio_jobs</string>
+    <string name="notification_channel_name">Builds, Downloads &amp; AI Agent</string>
+    <string name="ui_tester_service_description">Opt-in Accessibility Inspector for testing layouts, clipped text, and tap target sizes in apps built inside Pocket App Studio.</string>
+</resources>
