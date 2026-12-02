@@ -29,6 +29,7 @@ import com.cue.pocketappbuilder.core.model.FileNode
 import com.cue.pocketappbuilder.core.model.PabConfig
 import com.cue.pocketappbuilder.core.model.ProjectSummary
 import com.cue.pocketappbuilder.core.model.ProjectTemplate
+import com.cue.pocketappbuilder.core.settings.StudioMode
 import com.cue.pocketappbuilder.core.settings.StudioSettings
 import com.cue.pocketappbuilder.core.settings.ThemeMode
 import com.cue.pocketappbuilder.core.settings.UiStyle
@@ -223,11 +224,16 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         _uiState.update { it.copy(snackbarMessage = null) }
     }
 
-    fun createProject(name: String, packageName: String, template: ProjectTemplate) {
+    fun createProject(
+        name: String,
+        packageName: String,
+        template: ProjectTemplate,
+        uiStyle: UiStyle = UiStyle.MATERIAL_YOU,
+    ) {
         viewModelScope.launch {
             runCatching {
                 val javaLevel = settings.value.onPhoneJavaLevel
-                val created = projectRepo.createProject(name, packageName, template, javaLevel)
+                val created = projectRepo.createProject(name, packageName, template, javaLevel, uiStyle.id)
                 openProject(created.id, switchToFiles = true)
                 _uiState.update { it.copy(snackbarMessage = "Created '${created.name}'") }
             }.onFailure { err ->
@@ -855,6 +861,11 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     // --- Settings updates ---
     fun setThemeMode(mode: ThemeMode) = viewModelScope.launch { settingsStore.setThemeMode(mode) }
     fun setUiStyle(style: UiStyle) = viewModelScope.launch { settingsStore.setUiStyle(style) }
+    fun setStudioMode(mode: StudioMode) = viewModelScope.launch { settingsStore.setStudioMode(mode) }
+    fun setPlanApprovalMode(enabled: Boolean) = viewModelScope.launch { settingsStore.setPlanApprovalMode(enabled) }
+    fun setCacheLimitMb(mb: Int) = viewModelScope.launch { settingsStore.setCacheLimitMb(mb) }
+    fun setUiTesterEnabled(enabled: Boolean) = viewModelScope.launch { settingsStore.setUiTesterEnabled(enabled) }
+    fun setDebugCrashForwarder(enabled: Boolean) = viewModelScope.launch { settingsStore.setDebugCrashForwarderEnabled(enabled) }
     fun setAutoApplyDiffs(enabled: Boolean) = viewModelScope.launch { settingsStore.setAutoApplyDiffs(enabled) }
     fun setAgentStepCap(cap: Int) = viewModelScope.launch { settingsStore.setAgentStepCap(cap) }
     fun setBuildVariant(variant: String) = viewModelScope.launch { settingsStore.setBuildVariant(variant) }

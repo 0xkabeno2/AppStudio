@@ -30,7 +30,10 @@ import kotlinx.coroutines.runBlocking
 class KotlincCompilerTest {
 
     private fun resolveAndroidJar(): File {
-        val candidates = listOf(
+        val sdkRoots = listOfNotNull(System.getenv("ANDROID_HOME"), System.getenv("ANDROID_SDK_ROOT"), "/opt/android/sdk")
+        val candidates = sdkRoots.flatMap { root ->
+            listOf(File(root, "platforms/android-36/android.jar"), File(root, "platforms/android-35/android.jar"))
+        } + listOf(
             File("/opt/android/sdk/platforms/android-36/android.jar"),
             File("/opt/android/sdk/platforms/android-35/android.jar"),
         )
