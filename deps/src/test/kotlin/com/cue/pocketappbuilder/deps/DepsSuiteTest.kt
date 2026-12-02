@@ -258,7 +258,7 @@ class DepsSuiteTest {
                 """
                 <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.app.ph">
                     <application android:label="${'$'}{customLabel}">
-                        <activity android:name=".MainActivity">
+                        <activity android:name=".MainActivity" android:exported="true">
                             <intent-filter>
                                 <data android:scheme="${'$'}{authScheme}" />
                             </intent-filter>
