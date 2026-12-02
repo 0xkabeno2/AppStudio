@@ -45,10 +45,11 @@ class PocketAppStudioUiTest {
         // Go to Settings, toggle Dark theme, switch to MIUIX UI style, navigate tabs, then open Diagnostic Report
         composeRule.onNodeWithTag("nav_tab_settings").performClick()
         composeRule.waitForIdle()
-        composeRule.onNodeWithTag("theme_chip_dark").performClick()
+        openSettingsSection("color")
+        composeRule.onNodeWithTag("theme_chip_dark").performScrollTo().performClick()
         composeRule.waitForIdle()
 
-        composeRule.onNodeWithTag("ui_style_chip_miuix").performClick()
+        composeRule.onNodeWithTag("ui_style_chip_miuix").performScrollTo().performClick()
         composeRule.waitForIdle()
 
         listOf("projects", "build", "settings").forEach { tab ->
@@ -56,6 +57,7 @@ class PocketAppStudioUiTest {
             composeRule.waitForIdle()
         }
 
+        openSettingsSection("cache")
         composeRule.onNodeWithTag("settings_view_diagnostic_button").performScrollTo().performClick()
         composeRule.waitUntil(timeoutMillis = 5_000) {
             composeRule.onAllNodesWithText("Diagnostic Report").fetchSemanticsNodes().isNotEmpty()
@@ -65,6 +67,7 @@ class PocketAppStudioUiTest {
         composeRule.waitForIdle()
 
         // Back to Material You + Light mode, and verify Starter/Advanced mode toggle
+        openSettingsSection("color")
         composeRule.onNodeWithTag("ui_style_chip_material_you").performScrollTo().performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("theme_chip_light").performScrollTo().performClick()
@@ -119,5 +122,15 @@ class PocketAppStudioUiTest {
         }
         assertTrue(composeRule.onAllNodesWithText("Demo_4", substring = true).fetchSemanticsNodes().isNotEmpty())
         assertTrue(composeRule.onAllNodesWithText("${ProjectTemplate.entries.size} total", substring = true).fetchSemanticsNodes().isNotEmpty())
+    }
+
+    /** Settings is a searchable list now; open one detail page by its row key. */
+    private fun openSettingsSection(rowKey: String) {
+        if (composeRule.onAllNodesWithTag("settings_back").fetchSemanticsNodes().isNotEmpty()) {
+            composeRule.onNodeWithTag("settings_back").performClick()
+            composeRule.waitForIdle()
+        }
+        composeRule.onNodeWithTag("settings_row_$rowKey").performScrollTo().performClick()
+        composeRule.waitForIdle()
     }
 }
