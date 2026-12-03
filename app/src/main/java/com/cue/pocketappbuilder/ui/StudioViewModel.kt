@@ -42,6 +42,14 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.sync.withLock
+import com.cue.pocketappbuilder.ui.preview.PlainErrors
+import com.cue.pocketappbuilder.ui.preview.PreviewState
+import com.cue.pocketappbuilder.ui.preview.ProjectTab
+import com.cue.pocketappbuilder.ui.preview.SourceEditor
+import com.cue.pocketappbuilder.ui.preview.TappedElement
+import com.cue.pocketappbuilder.core.web.WebsiteManager
+import kotlinx.coroutines.flow.map
 import com.cue.pocketappbuilder.core.cloud.CloudTemplate
 import com.cue.pocketappbuilder.core.cloud.CloudTemplateCatalog
 import com.cue.pocketappbuilder.core.cloud.GitHubCloudBuilder
@@ -61,11 +69,13 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 enum class StudioTab(val label: String) {
-    PROJECTS("Projects"),
-    AGENT("Agent"),
-    FILES("Files"),
-    BUILD("Build"),
+    HOME("My apps"),
+    START("New app"),
+    HISTORY("History"),
+    GALLERY("Gallery"),
+    DASHBOARD("Dashboard"),
     SETTINGS("Settings"),
+    PROJECT("Project"),
 }
 
 enum class SubScreen {
@@ -76,10 +86,11 @@ enum class SubScreen {
     RELEASE_KEYS,
     LIVE_STARTER,
     CLOUD_TEMPLATES,
+    BUILD_TOOLS,
 }
 
 data class StudioUiState(
-    val activeTab: StudioTab = StudioTab.PROJECTS,
+    val activeTab: StudioTab = StudioTab.HOME,
     val subScreen: SubScreen = SubScreen.NONE,
     val activeProjectId: String? = null,
     val activePabConfig: PabConfig? = null,
@@ -114,6 +125,7 @@ data class StudioUiState(
     val diagnosticDialogReport: DiagnosticReport? = null,
     val thirdPartyLicensesText: String = "",
     val snackbarMessage: String? = null,
+    val recentlyChangedFiles: Set<String> = emptySet(),
 )
 
 sealed interface UiOneShotEvent {
@@ -202,6 +214,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                                 installedPackageLaunchable = if (ev.success) ev.packageName else null,
                             )
                         }
+                        if (ev.success && autoLaunchAfterInstall) { autoLaunchAfterInstall = false; launchInstalledPackage() }
                     }
                 }
             }
@@ -335,7 +348,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         val text = prompt.trim()
         if (text.isEmpty()) return
         liveAdd(LiveEvent.Kind.PLAN, "You: $text")
-        if (_uiState.value.activeProjectId != null) {
+        if (_uiState.value.activeProjectId != null && _uiState.value.subScreen == SubScreen.LIVE_STARTER) {
             sendAgentPrompt(text)
             return
         }
@@ -346,10 +359,15 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 var slug = name.lowercase().filter { it.isLetterOrDigit() }.ifBlank { "app" }
                 if (slug.first().isDigit()) slug = "a$slug"
                 val pkg = "com.pocket.$slug${System.currentTimeMillis() % 10_000}"
+                val prefs = _newApp.value
+                val template = if (prefs.website) ProjectTemplate.WEBVIEW_JAVA else prefs.framework.template
                 val created = projectRepo.createProject(
-                    name, pkg, ProjectTemplate.EMPTY_JAVA_XML, settings.value.onPhoneJavaLevel, "material_you",
+                    name, pkg, template, settings.value.onPhoneJavaLevel, if (prefs.miuix && !prefs.website) "miuix" else "material_you",
                 )
-                _uiState.update { it.copy(activeProjectId = created.id) }
+                if (prefs.website) withContext(Dispatchers.IO) { WebsiteManager.initStarter(projectRepo.requireProjectRoot(created.id), name) }
+                _activeIsWebsite.value = prefs.website
+                _projectTab.value = ProjectTab.CHAT
+                _uiState.update { it.copy(activeProjectId = created.id, activeTab = StudioTab.PROJECT) }
                 liveAdd(LiveEvent.Kind.PLAN, "Created project '${created.name}' ($pkg)")
                 openProject(created.id, switchToFiles = false)
                 sendAgentPrompt(text)
@@ -370,9 +388,317 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                     .styleResources(updated.appName, updated.packageName, updated.uiStyle)
                     .forEach { (rel, text) -> File(root, rel).apply { parentFile?.mkdirs(); writeText(text) } }
                 _uiState.update { it.copy(activePabConfig = updated) }
-                liveAdd(LiveEvent.Kind.PLAN, "Style set to ${if (miuix) "MIUIX" else "Material You"}. Theme files updated; rebuild to see it.")
+                liveAdd(LiveEvent.Kind.PLAN, "Style set to ${if (miuix) "MIUIX" else "Material 3"}. Updating the preview…")
+                requestPreview(0)
             }.onFailure { err -> liveAdd(LiveEvent.Kind.ERROR, err.message ?: "Could not change style") }
         }
+    }
+
+    // --- K: live preview in every mode (watch-and-rebuild, :preview process, inspector) ---
+
+    private var autoLaunchAfterInstall = false
+    private val _preview = MutableStateFlow(PreviewState())
+    val previewState: StateFlow<PreviewState> = _preview.asStateFlow()
+    private val _projectTab = MutableStateFlow(ProjectTab.CHAT)
+    val projectTab: StateFlow<ProjectTab> = _projectTab.asStateFlow()
+    private var previewJob: Job? = null
+    private val buildMutex = kotlinx.coroutines.sync.Mutex()
+    private var runAfterBuild = false
+
+    fun setProjectTab(tab: ProjectTab) {
+        _projectTab.value = tab
+        if (tab == ProjectTab.PREVIEW && _preview.value.apkPath == null && !_preview.value.building) requestPreview(0)
+    }
+
+    /** Debounced (≈600 ms) preview build after any save, AI edit or visual edit. */
+    fun requestPreview(debounceMs: Long = 600) {
+        val pid = _uiState.value.activeProjectId ?: return
+        previewJob?.cancel()
+        previewJob = viewModelScope.launch {
+            kotlinx.coroutines.delay(debounceMs)
+            val root = withContext(Dispatchers.IO) { projectRepo.requireProjectRoot(pid) }
+            if (_activeIsWebsite.value) {
+                _preview.update { it.copy(tick = it.tick + 1, building = false, error = null, crash = null) }
+                return@launch
+            }
+            if (!_uiState.value.sdkInstalled) {
+                _preview.update { it.copy(unsupported = "Set up the phone build tools first (Dashboard > Toolchain), then the preview starts.", building = false) }
+                return@launch
+            }
+            val reason = withContext(Dispatchers.IO) { previewUnsupportedReason(root) }
+            if (reason != null) {
+                _preview.update { it.copy(unsupported = reason, building = false) }
+                return@launch
+            }
+            _preview.update { it.copy(building = true, error = null, unsupported = null) }
+            val started = System.currentTimeMillis()
+            val res = runCatching {
+                buildMutex.withLock { withContext(Dispatchers.IO) { buildBackend.build(projectRoot = root, variant = "preview") } }
+            }
+            val r = res.getOrNull()
+            val pkg = _uiState.value.activePabConfig?.packageName
+            if (r != null && r.ok && r.apkPath != null && pkg != null) {
+                File(getApplication<Application>().filesDir, "preview_crash.txt").delete()
+                _preview.update {
+                    it.copy(
+                        building = false, apkPath = r.apkPath, pkg = pkg, tick = it.tick + 1, crash = null,
+                        lastMs = System.currentTimeMillis() - started, error = null,
+                    )
+                }
+            } else {
+                val msg = r?.issues?.firstOrNull()?.let { i -> "${i.file}:${i.line} ${i.message}" }
+                    ?: res.exceptionOrNull()?.message ?: "Preview build failed"
+                _preview.update { it.copy(building = false, error = PlainErrors.explain(msg), rawError = msg) }
+            }
+        }
+    }
+
+    private fun previewUnsupportedReason(root: File): String? {
+        val gradle = listOf("app/build.gradle", "app/build.gradle.kts", "build.gradle", "build.gradle.kts")
+            .map { File(root, it) }.filter { it.isFile }.joinToString("\n") { it.readText() }
+        return when {
+            File(root, "app/src/main/cpp").isDirectory || "externalNativeBuild" in gradle ->
+                "This app uses C/C++ code (NDK), which can't be previewed or built on the phone. Use Run on GitHub instead."
+            "kapt" in gradle || "com.google.devtools.ksp" in gradle ->
+                "This app uses code generation (kapt/KSP), which can't run on the phone. Use Run on GitHub instead."
+            else -> null
+        }
+    }
+
+    fun setPreviewDark(dark: Boolean) { _preview.update { it.copy(dark = dark, tick = it.tick + 1) } }
+    fun togglePreviewLandscape() { _preview.update { it.copy(landscape = !it.landscape) } }
+    fun setPreviewInspect(on: Boolean) { _preview.update { it.copy(inspect = on, tapped = if (on) it.tapped else null) } }
+    fun reloadPreview() { _preview.update { it.copy(crash = null) }; requestPreview(0) }
+    fun onPreviewCrash(text: String) { _preview.update { it.copy(crash = text) } }
+    fun onPreviewTapped(t: TappedElement) { _preview.update { it.copy(tapped = t) } }
+    fun dismissTapped() { _preview.update { it.copy(tapped = null) } }
+
+    fun fixPreviewWithAi() {
+        val p = _preview.value
+        val problem = p.crash ?: p.rawError ?: p.error ?: return
+        _projectTab.value = ProjectTab.CHAT
+        sendAgentPrompt("The live preview failed with this error. Find the cause and fix it, then keep the app working:\n" + problem.take(3000))
+    }
+
+    /** Build a debug APK, install it with PackageInstaller and open it (the one-tap Run). */
+    fun runOnDevice() {
+        runAfterBuild = true
+        buildActiveProject()
+    }
+
+    /** Writes an inspector edit back to the source. XML views by id; Compose and others by their text. */
+    fun applyElementEdit(t: TappedElement, newText: String, color: String, sizeSp: String, paddingDp: String, visible: Boolean) {
+        val pid = _uiState.value.activeProjectId ?: return
+        viewModelScope.launch {
+            val root = withContext(Dispatchers.IO) { projectRepo.requireProjectRoot(pid) }
+            val changed = withContext(Dispatchers.IO) { SourceEditor.applyEdit(root, t, newText, color, sizeSp, paddingDp, visible) }
+            if (changed.isNotEmpty()) {
+                refreshActiveFileTree(pid)
+                showMessage("Changed ${changed.joinToString()}")
+                _preview.update { it.copy(tapped = null) }
+                requestPreview(0)
+            } else {
+                val wants = buildList {
+                    if (newText != t.text.orEmpty()) add("text \"$newText\"")
+                    if (color.isNotBlank() && color != t.color) add("color $color")
+                    if (sizeSp.isNotBlank()) add("text size ${sizeSp}sp")
+                    if (paddingDp.isNotBlank()) add("padding ${paddingDp}dp")
+                    if (!visible) add("hidden")
+                }
+                if (wants.isEmpty()) { showMessage("Nothing changed"); return@launch }
+                _preview.update { it.copy(tapped = null) }
+                askAiAboutElement(t, "Change it to: ${wants.joinToString(", ")}.")
+            }
+        }
+    }
+
+    fun askAiAboutElement(t: TappedElement, request: String) {
+        _projectTab.value = ProjectTab.CHAT
+        _preview.update { it.copy(tapped = null, inspect = false) }
+        val what = t.text?.let { "the element showing \"$it\"" } ?: t.id?.let { "the view with id $it" } ?: "the tapped ${t.cls}"
+        sendAgentPrompt("In the app's screen, $what: $request")
+    }
+
+    /** "Show me the code": opens the file and line that defines the tapped element. */
+    fun showElementCode(t: TappedElement) {
+        val pid = _uiState.value.activeProjectId ?: return
+        viewModelScope.launch {
+            val root = withContext(Dispatchers.IO) { projectRepo.requireProjectRoot(pid) }
+            val hit = withContext(Dispatchers.IO) { SourceEditor.locate(root, t) }
+            if (hit == null) { showMessage("Couldn't find this element in the code"); return@launch }
+            _preview.update { it.copy(tapped = null, inspect = false) }
+            _projectTab.value = ProjectTab.CODE
+            openFile(hit.first, atLine = hit.second)
+        }
+    }
+
+    // --- J: app shell state (drawer destinations, new-app composer, project view) + N: website projects ---
+
+    data class NewAppPrefs(
+        val framework: com.cue.pocketappbuilder.ui.shell.Framework = com.cue.pocketappbuilder.ui.shell.Framework.VIEWS_JAVA,
+        val miuix: Boolean = false,
+        val website: Boolean = false,
+        val instructions: String = "",
+        val attachmentName: String? = null,
+        val attachmentBase64: String? = null,
+        val attachmentMime: String = "image/jpeg",
+        val pendingUploads: List<Uri> = emptyList(),
+    )
+
+    private val uiPrefs = application.getSharedPreferences("studio_shell", Context.MODE_PRIVATE)
+    private val _newApp = MutableStateFlow(
+        NewAppPrefs(
+            framework = runCatching { com.cue.pocketappbuilder.ui.shell.Framework.valueOf(uiPrefs.getString("framework", "VIEWS_JAVA")!!) }
+                .getOrDefault(com.cue.pocketappbuilder.ui.shell.Framework.VIEWS_JAVA),
+            miuix = uiPrefs.getBoolean("new_app_miuix", false),
+            instructions = uiPrefs.getString("custom_instructions", "").orEmpty(),
+        ),
+    )
+    val newApp: StateFlow<NewAppPrefs> = _newApp.asStateFlow()
+
+    /** Ids of website projects and of projects that have an AI chat (for My apps chips and History filters). */
+    val projectKinds: StateFlow<Pair<Set<String>, Set<String>>> = projects.map { list ->
+        withContext(Dispatchers.IO) {
+            val web = list.filter { File(it.rootPath, ".pab/website.json").isFile }.map { it.id }.toSet()
+            val chats = list.filter { File(it.rootPath, ".pab/agent_used").isFile }.map { it.id }.toSet()
+            web to chats
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptySet<String>() to emptySet())
+
+    private val _activeIsWebsite = MutableStateFlow(false)
+    val activeIsWebsite: StateFlow<Boolean> = _activeIsWebsite.asStateFlow()
+
+    fun navigate(tab: StudioTab) {
+        _uiState.update { it.copy(activeTab = tab, subScreen = SubScreen.NONE) }
+    }
+
+    fun setNewAppFramework(f: com.cue.pocketappbuilder.ui.shell.Framework) {
+        uiPrefs.edit().putString("framework", f.name).apply(); _newApp.update { it.copy(framework = f) }
+    }
+    fun setNewAppMiuix(m: Boolean) { uiPrefs.edit().putBoolean("new_app_miuix", m).apply(); _newApp.update { it.copy(miuix = m) } }
+    fun setNewAppWebsite(w: Boolean) { _newApp.update { it.copy(website = w) } }
+    fun setCustomInstructions(s: String) { uiPrefs.edit().putString("custom_instructions", s).apply(); _newApp.update { it.copy(instructions = s) } }
+    fun clearAttachment() { _newApp.update { it.copy(attachmentName = null, attachmentBase64 = null, pendingUploads = emptyList()) } }
+
+    /** + menu "Upload files" / "Camera": images go to the AI as a picture; other files are copied into the app. */
+    fun attachFiles(uris: List<Uri>) {
+        if (uris.isEmpty()) return
+        viewModelScope.launch(Dispatchers.IO) {
+            val cr = getApplication<Application>().contentResolver
+            val image = uris.firstOrNull { (cr.getType(it) ?: "").startsWith("image/") }
+            val others = uris.filter { it != image }
+            image?.let { u ->
+                val bytes = cr.openInputStream(u)?.use { it.readBytes() } ?: return@let
+                if (bytes.size > 6_000_000) { showMessage("That picture is too big (max 6 MB)"); return@let }
+                _newApp.update {
+                    it.copy(attachmentName = "Picture attached", attachmentBase64 = android.util.Base64.encodeToString(bytes, android.util.Base64.NO_WRAP),
+                        attachmentMime = cr.getType(u) ?: "image/jpeg")
+                }
+            }
+            if (others.isNotEmpty()) {
+                _newApp.update { it.copy(pendingUploads = it.pendingUploads + others, attachmentName = it.attachmentName ?: "${others.size} file(s)") }
+                _uiState.value.activeProjectId?.let { copyUploads(it) }
+            }
+        }
+    }
+
+    fun attachCameraPhoto(bitmap: android.graphics.Bitmap?) {
+        bitmap ?: return
+        val out = java.io.ByteArrayOutputStream()
+        bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 85, out)
+        _newApp.update {
+            it.copy(attachmentName = "Photo attached", attachmentBase64 = android.util.Base64.encodeToString(out.toByteArray(), android.util.Base64.NO_WRAP),
+                attachmentMime = "image/jpeg")
+        }
+    }
+
+    private suspend fun copyUploads(pid: String) {
+        val uploads = _newApp.value.pendingUploads
+        if (uploads.isEmpty()) return
+        withContext(Dispatchers.IO) {
+            val cr = getApplication<Application>().contentResolver
+            val root = projectRepo.requireProjectRoot(pid)
+            val dir = File(root, "app/src/main/assets/uploads").apply { mkdirs() }
+            uploads.forEachIndexed { i, u ->
+                val name = u.lastPathSegment?.substringAfterLast('/')?.replace(Regex("[^A-Za-z0-9._-]"), "_")?.ifBlank { null } ?: "file$i"
+                cr.openInputStream(u)?.use { input -> File(dir, name).outputStream().use { input.copyTo(it) } }
+            }
+        }
+        _newApp.update { it.copy(pendingUploads = emptyList()) }
+        refreshActiveFileTree(pid)
+    }
+
+    /** Remix: duplicates the open app as a new copy. */
+    fun remixProject() {
+        val pid = _uiState.value.activeProjectId ?: return
+        viewModelScope.launch {
+            runCatching {
+                val name = _uiState.value.activePabConfig?.appName ?: "App"
+                val zip = File(getApplication<Application>().cacheDir, "remix-${System.currentTimeMillis()}.zip")
+                projectRepo.exportProjectZip(pid, zip)
+                val copy = zip.inputStream().use { projectRepo.importProjectZip(it, "$name copy") }
+                zip.delete()
+                openProject(copy.id, switchToFiles = false)
+                showMessage("Made a copy: ${copy.name}")
+            }.onFailure { showMessage("Couldn't copy: ${it.message}") }
+        }
+    }
+
+    private fun githubToken(): String? = secretStore.getSecret(GITHUB_SECRET)?.takeIf { it.isNotBlank() }
+
+    private fun websiteJob(label: String, block: suspend (File) -> String) {
+        val pid = _uiState.value.activeProjectId ?: return
+        viewModelScope.launch {
+            showMessage(label)
+            val msg = runCatching { withContext(Dispatchers.IO) { block(projectRepo.requireProjectRoot(pid)) } }
+                .getOrElse { "Failed: ${it.message}" }
+            refreshActiveFileTree(pid)
+            requestPreview(0)
+            showMessage(msg)
+        }
+    }
+
+    fun websitePull() = websiteJob("Getting the live site…") { WebsiteManager.pull(it, githubToken()) }
+    fun websiteUndo() = websiteJob("Restoring the last backup…") { if (WebsiteManager.undo(it)) "Restored" else "No backup yet" }
+    fun websitePublish() = websiteJob("Publishing…") { root ->
+        val info = WebsiteManager.info(root)
+        if (info?.linkedUrl != null) {
+            WebsiteManager.publishGit(root, githubToken(), "Update from Pocket App Studio")
+        } else {
+            val token = githubToken() ?: error("Add a GitHub token in Settings > Linked websites first")
+            val slug = (_uiState.value.activePabConfig?.appName ?: "site").lowercase().replace(Regex("[^a-z0-9]+"), "-").trim('-')
+            "Live at " + WebsiteManager.publishToPages(root, token, "$slug-site-${System.currentTimeMillis() % 10_000}")
+        }
+    }
+
+    /** Settings > Linked websites: link an existing site from a GitHub repo, then edit it here. */
+    fun linkWebsite(url: String, branch: String) {
+        if (url.isBlank()) return
+        viewModelScope.launch {
+            runCatching {
+                val name = url.trimEnd('/').substringAfterLast('/').removeSuffix(".git").ifBlank { "My site" }
+                val created = projectRepo.createProject(name, "com.pocket.site${System.currentTimeMillis() % 100_000}",
+                    ProjectTemplate.WEBVIEW_JAVA, settings.value.onPhoneJavaLevel, "material_you")
+                showMessage("Linking $name…")
+                withContext(Dispatchers.IO) {
+                    WebsiteManager.linkGit(projectRepo.requireProjectRoot(created.id), url.trim(), branch.trim().ifBlank { null }, githubToken())
+                }
+                openProject(created.id, switchToFiles = false)
+                setProjectTab(ProjectTab.PREVIEW)
+                showMessage("Linked $name. Edit it, check the preview, then Publish.")
+            }.onFailure { showMessage("Couldn't link the site: ${it.message}") }
+        }
+    }
+
+    fun websiteFixWithAi(errors: String) {
+        _projectTab.value = ProjectTab.CHAT
+        sendAgentPrompt("The website shows these JavaScript errors in the preview. Fix them:\n" + errors.take(3000))
+    }
+
+    private suspend fun snapshotMtimes(pid: String): Map<String, Long> {
+        val root = projectRepo.requireProjectRoot(pid)
+        return root.walkTopDown().onEnter { it.name != ".pab" && it.name != ".git" && it.name != "build" }
+            .filter { it.isFile }.associate { it.relativeTo(root).invariantSeparatorsPath to it.lastModified() }
     }
 
     fun consumeSnackbar() {
@@ -420,12 +746,20 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                     fileTree = tree,
                     lastBuildResult = lastBuild,
                     buildIssues = lastBuild?.issues ?: emptyList(),
-                    activeTab = if (switchToFiles) StudioTab.FILES else it.activeTab,
+                    activeTab = StudioTab.PROJECT,
                 )
+            }
+            _projectTab.value = if (switchToFiles) ProjectTab.CODE else ProjectTab.CHAT
+            _activeIsWebsite.value = root?.let { WebsiteManager.isWebsite(it) } == true
+            copyUploads(projectId)
+            val oldPreview = root?.let { File(it, ".pab/build/preview/app-preview.apk") }?.takeIf { it.isFile }
+            _preview.update {
+                PreviewState(dark = it.dark, apkPath = oldPreview?.absolutePath, pkg = pab?.packageName, tick = it.tick + 1)
             }
             if (defaultFile != null) {
                 openFile(defaultFile)
             }
+            requestPreview(300)
         }
     }
 
@@ -472,7 +806,8 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun openIssueInEditor(issue: BuildIssue) {
-        _uiState.update { it.copy(activeTab = StudioTab.FILES, subScreen = SubScreen.NONE) }
+        _uiState.update { it.copy(activeTab = StudioTab.PROJECT, subScreen = SubScreen.NONE) }
+        _projectTab.value = ProjectTab.CODE
         openFile(issue.file, atLine = issue.line)
     }
 
@@ -494,6 +829,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 refreshActiveFileTree(pid)
             }.onSuccess {
                 _uiState.update { it.copy(openFileDirty = false, snackbarMessage = "Saved $path") }
+                requestPreview()
             }.onFailure { err ->
                 _uiState.update { it.copy(snackbarMessage = err.message ?: "Save failed") }
             }
@@ -677,7 +1013,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             }
             try {
                 val root = projectRepo.requireProjectRoot(pid)
-                val res = buildBackend.build(
+                val res = buildMutex.withLock { buildBackend.build(
                     projectRoot = root,
                     variant = variant,
                     releasePassword = releasePassword,
@@ -689,8 +1025,12 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                         updateProgress(step, null)
                         _uiState.update { st -> st.copy(buildCurrentStep = step) }
                     },
-                )
+                ) }
                 projectRepo.updateBuildStatus(pid, res.ok, System.currentTimeMillis())
+                if (runAfterBuild) {
+                    runAfterBuild = false
+                    if (res.ok) { autoLaunchAfterInstall = true; installBuiltApk(res.apkPath) }
+                }
                 liveBuildFinished(res)
                 _uiState.update {
                     it.copy(
@@ -944,9 +1284,18 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             }
             try {
                 crashStore.markRunStep("agent", "running", primary.preset.displayName)
+                val before = withContext(Dispatchers.IO) { snapshotMtimes(pid) }
+                val np = _newApp.value
+                _newApp.update { it.copy(attachmentBase64 = null, attachmentName = if (it.pendingUploads.isEmpty()) null else it.attachmentName) }
+                runCatching { File(projectRepo.requireProjectRoot(pid), ".pab/agent_used").apply { parentFile?.mkdirs() }.writeText("1") }
+                val site = if (_activeIsWebsite.value) "\n[This is a website project: edit only files in app/src/main/assets/ (index.html, CSS, JS). Plain HTML/CSS/JS, CDN libraries allowed, no npm.]" else ""
+                val fullPrompt = (if (np.instructions.isNotBlank()) "[Custom instructions from the user: ${np.instructions}]\n\n" else "") + prompt + site
                 val summary = agentEngine.runAgentTurn(
                     projectId = pid,
-                    userPrompt = prompt,
+                    userPrompt = fullPrompt,
+                    planApprovalMode = st.planApprovalMode,
+                    imageAttachmentBase64 = np.attachmentBase64,
+                    imageMimeType = np.attachmentMime,
                     primaryConfig = primary,
                     fallbackConfig = fallback,
                     autoApplyDiffs = st.autoApplyDiffs,
@@ -972,11 +1321,14 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                     ),
                 )
                 refreshActiveFileTree(pid)
+                val after = withContext(Dispatchers.IO) { snapshotMtimes(pid) }
+                _uiState.update { it.copy(recentlyChangedFiles = after.filter { (k, v) -> before[k] != v }.keys) }
                 summary.lastBuildResult?.let { res ->
                     _uiState.update { it.copy(lastBuildResult = res, buildIssues = res.issues) }
                 }
                 liveBuildFinished(summary.lastBuildResult)
                 crashStore.clearActiveRun()
+                requestPreview(0)
             } catch (ce: CancellationException) {
                 crashStore.clearActiveRun()
                 _uiState.update { it.copy(agentStatus = "Stopped by user") }
@@ -998,6 +1350,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             if (_uiState.value.openFilePath == msg.pendingDiffPath) {
                 openFile(msg.pendingDiffPath!!)
             }
+            requestPreview()
         }
     }
 

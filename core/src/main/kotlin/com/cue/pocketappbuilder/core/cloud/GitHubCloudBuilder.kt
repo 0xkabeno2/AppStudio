@@ -52,6 +52,21 @@ class GitHubCloudBuilder(
         call(req("/repos/$fullName/contents/$path").put(body).build())
     }
 
+    fun putBytes(fullName: String, path: String, bytes: ByteArray, message: String) {
+        val body = JSONObject().put("message", message)
+            .put("content", Base64.getEncoder().encodeToString(bytes))
+            .toString().toRequestBody(json)
+        call(req("/repos/$fullName/contents/$path").put(body).build())
+    }
+
+    /** Turns on GitHub Pages from the default branch root and returns the site URL. */
+    fun enablePages(fullName: String): String {
+        val body = JSONObject().put("source", JSONObject().put("branch", "main").put("path", "/")).toString().toRequestBody(json)
+        val res = runCatching { call(req("/repos/$fullName/pages").post(body).build()) }.getOrNull()
+        return res?.optString("html_url")?.ifBlank { null }
+            ?: "https://${fullName.substringBefore('/').lowercase()}.github.io/${fullName.substringAfter('/')}/"
+    }
+
     fun latestRun(fullName: String): RunInfo? {
         val runs = call(req("/repos/$fullName/actions/runs?per_page=1").build()).optJSONArray("workflow_runs")
         if (runs == null || runs.length() == 0) return null

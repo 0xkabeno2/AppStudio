@@ -114,8 +114,22 @@ fun SettingsScreen(
     onReplayOnboarding: () -> Unit = {},
     onViewDiagnosticReport: () -> Unit,
     modifier: Modifier = Modifier,
+    githubConnected: Boolean = false,
+    onSaveGithubToken: (String) -> Unit = {},
+    onLinkWebsite: (String, String) -> Unit = { _, _ -> },
+    onOpenSampleApps: () -> Unit = {},
+    onOpenLiveStarter: () -> Unit = {},
 ) {
     var openSection by rememberSaveable { mutableStateOf<SettingsSection?>(null) }
+    var showLinkSite by rememberSaveable { mutableStateOf(false) }
+    if (showLinkSite) {
+        LinkWebsiteDialog(
+            githubConnected = githubConnected,
+            onSaveToken = onSaveGithubToken,
+            onLink = { u, b -> showLinkSite = false; onLinkWebsite(u, b) },
+            onDismiss = { showLinkSite = false },
+        )
+    }
 
     val section = openSection
     if (section != null) {
@@ -183,7 +197,10 @@ fun SettingsScreen(
         SettingsRow("cache", "Tools", Icons.Filled.Storage, "Dependencies & cache", "${mavenCacheBytes / (1024 * 1024)} MB", "maven cache clear prune") { openSection = SettingsSection.TOOLS },
         SettingsRow("keys", "Tools", Icons.Filled.Key, "Signing keys", null, "keystore release pkcs12 backup") { onOpenReleaseKeys() },
         SettingsRow("diag", "Tools", Icons.Filled.BugReport, "Diagnostics", null, "crash report logs ui tester") { onViewDiagnosticReport() },
-        SettingsRow("licenses", "About", Icons.AutoMirrored.Filled.MenuBook, "Open source licenses", "GPL-3.0", "third party notice") { onOpenLicenses() },
+        SettingsRow("sites", "Websites", Icons.Filled.Hub, "Linked websites", if (githubConnected) "GitHub connected" else "Link a site", "website github pages sftp ftp publish") { showLinkSite = true },
+        SettingsRow("samples", "Websites", Icons.Filled.Build, "Sample apps built on GitHub", null, "cloud templates actions") { onOpenSampleApps() },
+        SettingsRow("live", "General", Icons.Filled.AutoAwesome, "Live AI starter (split view)", null, "live starter preview") { onOpenLiveStarter() },
+        SettingsRow("licenses", "About", Icons.AutoMirrored.Filled.MenuBook, "Open source licenses", "AGPL-3.0", "third party notice") { onOpenLicenses() },
     )
 
     var query by remember { mutableStateOf("") }
@@ -278,4 +295,43 @@ private fun SettingsListRow(row: SettingsRow) {
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
+}
+
+
+/** Settings > Linked websites (requirement N): GitHub first. SFTP/FTP come later. */
+@Composable
+private fun LinkWebsiteDialog(
+    githubConnected: Boolean,
+    onSaveToken: (String) -> Unit,
+    onLink: (String, String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var token by remember { mutableStateOf("") }
+    var url by remember { mutableStateOf("https://github.com/") }
+    var branch by remember { mutableStateOf("") }
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Link a website") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Pick the GitHub repo your site is published from (GitHub Pages, Netlify, Vercel or Cloudflare). " +
+                    "You edit it here, check the preview, then Publish. A backup is made first and Undo is one tap.",
+                    style = MaterialTheme.typography.bodySmall)
+                if (!githubConnected) {
+                    OutlinedTextField(token, { token = it }, label = { Text("GitHub token (repo scope)") }, singleLine = true,
+                        visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
+                }
+                OutlinedTextField(url, { url = it }, label = { Text("Repo URL") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(branch, { branch = it }, label = { Text("Branch (optional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                Text("SFTP and FTP links are coming in a later version.", style = MaterialTheme.typography.labelSmall)
+            }
+        },
+        confirmButton = {
+            androidx.compose.material3.TextButton(onClick = {
+                if (token.isNotBlank()) onSaveToken(token.trim())
+                onLink(url.trim(), branch.trim())
+            }, enabled = url.length > "https://github.com/".length) { Text("Link") }
+        },
+        dismissButton = { androidx.compose.material3.TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
 }

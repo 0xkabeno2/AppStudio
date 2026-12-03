@@ -159,8 +159,8 @@ fun PocketAppStudioApp(
         }
     }
 
-    BackHandler(enabled = uiState.subScreen != SubScreen.NONE) {
-        viewModel.closeSubScreen()
+    BackHandler(enabled = uiState.subScreen != SubScreen.NONE || uiState.activeTab != StudioTab.HOME) {
+        if (uiState.subScreen != SubScreen.NONE) viewModel.closeSubScreen() else viewModel.navigate(StudioTab.HOME)
     }
 
     PocketAppStudioTheme(
@@ -172,103 +172,178 @@ fun PocketAppStudioApp(
                 .fillMaxSize()
                 .background(MaterialTheme.colorScheme.background),
         ) {
-            val useRail = maxWidth >= 600.dp
-
             val drawerState = androidx.compose.material3.rememberDrawerState(androidx.compose.material3.DrawerValue.Closed)
             val drawerScope = androidx.compose.runtime.rememberCoroutineScope()
             val closeDrawer: () -> Unit = { drawerScope.launch { drawerState.close() } }
+            val openDrawer: () -> Unit = { drawerScope.launch { drawerState.open() } }
+            val newApp by viewModel.newApp.collectAsStateWithLifecycle()
+            val kinds by viewModel.projectKinds.collectAsStateWithLifecycle()
+            val preview by viewModel.previewState.collectAsStateWithLifecycle()
+            val projectTab by viewModel.projectTab.collectAsStateWithLifecycle()
+            val isWebsite by viewModel.activeIsWebsite.collectAsStateWithLifecycle()
+            val cloud by viewModel.cloudState.collectAsStateWithLifecycle()
             var showCloneDialog by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+            var showNewChooser by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+            var showByHand by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+            var byHandTemplate by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<com.cue.pocketappbuilder.core.model.ProjectTemplate?>(null) }
+            var showAdvanced by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+            var showMore by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+            var moreChoice by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf("") }
+            var dashboardMode by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+            val uploadLauncher = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { viewModel.attachFiles(it) }
+            val cameraLauncher = rememberLauncherForActivityResult(ActivityResultContracts.TakePicturePreview()) { viewModel.attachCameraPhoto(it) }
+            val openUrl: (String) -> Unit = { url ->
+                runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            }
+            val startVoice: () -> Unit = {
+                runCatching {
+                    voiceLauncher.launch(
+                        Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                            .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                            .putExtra(RecognizerIntent.EXTRA_PROMPT, "Describe your app"),
+                    )
+                }.onFailure { viewModel.showMessage("No speech recognizer on this phone") }
+            }
+            val usageLine = "This session: ${uiState.agentTokenUsage.promptTokens + uiState.agentTokenUsage.completionTokens} tokens · " +
+                "model ${settings.selectedModelByProvider[settings.activeProviderId].orEmpty().ifBlank { "not set" }}"
+            val storageLine = "Maven cache ${uiState.mavenCacheBytes / (1024 * 1024)} MB (limit ${settings.cacheLimitMb} MB)"
+            val onDash: (com.cue.pocketappbuilder.ui.shell.DashItem) -> Unit = { item ->
+                closeDrawer()
+                when (item) {
+                    com.cue.pocketappbuilder.ui.shell.DashItem.KEYS -> viewModel.navigate(StudioTab.SETTINGS)
+                    com.cue.pocketappbuilder.ui.shell.DashItem.PROJECTS -> viewModel.navigate(StudioTab.HOME)
+                    com.cue.pocketappbuilder.ui.shell.DashItem.USAGE, com.cue.pocketappbuilder.ui.shell.DashItem.LIMITS -> viewModel.showMessage(usageLine)
+                    com.cue.pocketappbuilder.ui.shell.DashItem.STORAGE -> viewModel.showMessage(storageLine)
+                    com.cue.pocketappbuilder.ui.shell.DashItem.BUILD_LOGS -> viewModel.openSubScreen(SubScreen.BUILD_TOOLS)
+                    com.cue.pocketappbuilder.ui.shell.DashItem.CRASH_LOGS -> viewModel.showDiagnosticReportSnapshot()
+                    com.cue.pocketappbuilder.ui.shell.DashItem.TOOLCHAIN -> viewModel.openSubScreen(SubScreen.TOOLCHAIN)
+                    com.cue.pocketappbuilder.ui.shell.DashItem.CHANGELOG -> openUrl("https://github.com/0xkabeno2/AppStudio/releases")
+                }
+            }
+            val onPlus: (String) -> Unit = { id ->
+                when (id) {
+                    "github" -> showCloneDialog = true
+                    "zip" -> zipPickerLauncher.launch(arrayOf("application/zip", "*/*"))
+                    "upload" -> uploadLauncher.launch("*/*")
+                    "camera" -> runCatching { cameraLauncher.launch(null) }.onFailure { viewModel.showMessage("No camera app found") }
+                    "hand" -> { byHandTemplate = null; showByHand = true }
+                    "templates" -> viewModel.navigate(StudioTab.GALLERY)
+                }
+            }
             if (showCloneDialog) {
                 com.cue.pocketappbuilder.ui.components.CloneGitDialog(
                     onDismiss = { showCloneDialog = false },
                     onClone = { url, branch -> showCloneDialog = false; viewModel.cloneFromGit(url, branch) },
                 )
             }
+            if (showNewChooser) {
+                com.cue.pocketappbuilder.ui.shell.NewAppChooser(
+                    onAndroid = { showNewChooser = false; viewModel.setNewAppWebsite(false); viewModel.navigate(StudioTab.START) },
+                    onWebsite = { showNewChooser = false; viewModel.setNewAppWebsite(true); viewModel.navigate(StudioTab.START) },
+                    onDismiss = { showNewChooser = false },
+                )
+            }
+            if (showByHand) {
+                com.cue.pocketappbuilder.ui.screens.NewProjectDialog(
+                    initialUiStyle = if (newApp.miuix) UiStyle.MIUIX else UiStyle.MATERIAL_YOU,
+                    initialTemplate = byHandTemplate,
+                    onDismiss = { showByHand = false },
+                    onConfirm = { n, p, t, style -> showByHand = false; viewModel.createProject(n, p, t, style) },
+                )
+            }
+            if (showAdvanced) {
+                com.cue.pocketappbuilder.ui.shell.AdvancedSettingsSheet(
+                    models = uiState.fetchedModels,
+                    model = settings.selectedModelByProvider[settings.activeProviderId].orEmpty(),
+                    framework = newApp.framework,
+                    miuix = newApp.miuix,
+                    instructions = newApp.instructions,
+                    usageLine = usageLine,
+                    onModel = { viewModel.setProviderModel(settings.activeProviderId, it) },
+                    onFramework = { viewModel.setNewAppFramework(it) },
+                    onStyle = { viewModel.setNewAppMiuix(it) },
+                    onInstructions = { viewModel.setCustomInstructions(it) },
+                    onFetchModels = { viewModel.fetchModelsForActiveProvider() },
+                    onDismiss = { showAdvanced = false },
+                )
+            }
+            if (showMore) {
+                com.cue.pocketappbuilder.ui.shell.ProjectMoreSheet(
+                    onRemix = { showMore = false; viewModel.remixProject() },
+                    onSharing = { showMore = false; moreChoice = "sharing" },
+                    onPublish = { showMore = false; moreChoice = "publish" },
+                    onSettings = { showMore = false; moreChoice = "settings" },
+                    onDismiss = { showMore = false },
+                )
+            }
+            when (moreChoice) {
+                "sharing" -> com.cue.pocketappbuilder.ui.shell.ChoiceSheet(
+                    "Sharing",
+                    listOf(
+                        "Share APK" to { moreChoice = ""; viewModel.shareBuiltApk() },
+                        "Save APK to Downloads" to { moreChoice = ""; viewModel.exportBuiltApkToDownloads() },
+                        "Export source as ZIP" to { moreChoice = ""; viewModel.exportActiveProjectZip() },
+                    ),
+                    onDismiss = { moreChoice = "" },
+                )
+                "publish" -> com.cue.pocketappbuilder.ui.shell.ChoiceSheet(
+                    "Publish",
+                    if (isWebsite) listOf(
+                        "Publish website" to { moreChoice = ""; viewModel.websitePublish() },
+                        "Get latest from the live site" to { moreChoice = ""; viewModel.websitePull() },
+                        "Undo last publish or pull" to { moreChoice = ""; viewModel.websiteUndo() },
+                        "Turn into Android app (build + install)" to { moreChoice = ""; viewModel.runOnDevice() },
+                    ) else listOf(
+                        "Signed APK / AAB" to { moreChoice = ""; viewModel.openSubScreen(SubScreen.BUILD_TOOLS) },
+                        "Push to GitHub" to { moreChoice = ""; viewModel.openSubScreen(SubScreen.BUILD_TOOLS) },
+                    ),
+                    onDismiss = { moreChoice = "" },
+                )
+                "settings" -> com.cue.pocketappbuilder.ui.shell.ChoiceSheet(
+                    "App settings",
+                    listOf(
+                        "Name, icon, permissions & build" to { moreChoice = ""; viewModel.openSubScreen(SubScreen.BUILD_TOOLS) },
+                        "Dependencies" to { moreChoice = ""; viewModel.openSubScreen(SubScreen.DEPENDENCIES) },
+                        "Signing keys" to { moreChoice = ""; viewModel.openSubScreen(SubScreen.RELEASE_KEYS) },
+                        (if (uiState.activePabConfig?.uiStyle == "miuix") "Switch look to Material 3" else "Switch look to MIUIX") to {
+                            moreChoice = ""; viewModel.setLiveStyle(uiState.activePabConfig?.uiStyle != "miuix")
+                        },
+                    ),
+                    onDismiss = { moreChoice = "" },
+                )
+            }
             androidx.compose.material3.ModalNavigationDrawer(
                 drawerState = drawerState,
-                gesturesEnabled = uiState.subScreen == SubScreen.NONE && uiState.activeTab != StudioTab.FILES,
+                gesturesEnabled = uiState.subScreen == SubScreen.NONE && uiState.activeTab != StudioTab.PROJECT,
                 drawerContent = {
-                    com.cue.pocketappbuilder.ui.components.StudioDrawer(
-                        projects = projects,
-                        activeProjectId = uiState.activeProjectId,
-                        onLive = { closeDrawer(); viewModel.openSubScreen(SubScreen.LIVE_STARTER) },
-                        onNewChat = { closeDrawer(); viewModel.selectTab(StudioTab.AGENT) },
-                        onCloud = { closeDrawer(); viewModel.openSubScreen(SubScreen.CLOUD_TEMPLATES) },
-                        onCloneGit = { closeDrawer(); showCloneDialog = true },
-                        onOpenProject = { closeDrawer(); viewModel.openProject(it, switchToFiles = false) },
-                        onSettings = { closeDrawer(); viewModel.selectTab(StudioTab.SETTINGS) },
+                    com.cue.pocketappbuilder.ui.shell.AppDrawer(
+                        current = uiState.activeTab,
+                        dashboardMode = dashboardMode,
+                        toolchainReady = uiState.selfCheckReady,
+                        githubConnected = cloud.hasToken,
+                        onNavigate = { tab ->
+                            closeDrawer()
+                            if (tab == StudioTab.DASHBOARD) dashboardMode = true
+                            if (tab == StudioTab.START) viewModel.setNewAppWebsite(false)
+                            viewModel.navigate(tab)
+                        },
+                        onNewApp = { closeDrawer(); showNewChooser = true },
+                        onDocs = { closeDrawer(); openUrl("https://github.com/0xkabeno2/AppStudio#readme") },
+                        onDash = onDash,
+                        onExitDashboard = { dashboardMode = false },
+                        onBell = { closeDrawer(); viewModel.showMessage("No new notifications") },
+                        onSearch = { closeDrawer(); viewModel.navigate(StudioTab.HOME) },
+                        onKeys = { closeDrawer(); viewModel.navigate(StudioTab.SETTINGS) },
+                        onClose = closeDrawer,
                     )
                 },
             ) {
             Scaffold(
                 containerColor = MaterialTheme.colorScheme.background,
-                snackbarHost = {
-                    SnackbarHost(
-                        hostState = snackbarHostState,
-                        modifier = Modifier.padding(
-                            bottom = if (uiState.activeTab == StudioTab.PROJECTS && uiState.subScreen == SubScreen.NONE) {
-                                80.dp
-                            } else {
-                                0.dp
-                            },
-                        ),
-                    )
-                },
+                snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
                 contentWindowInsets = WindowInsets.safeDrawing,
-                bottomBar = {
-                    if (!useRail && uiState.subScreen == SubScreen.NONE) {
-                        if (settings.uiStyle == UiStyle.MIUIX) {
-                            MiuixStudioBottomBar(
-                                activeTab = uiState.activeTab,
-                                onSelectTab = { viewModel.selectTab(it) },
-                            )
-                        } else {
-                            ExpressiveStudioBottomBar(
-                                activeTab = uiState.activeTab,
-                                onSelectTab = { viewModel.selectTab(it) },
-                            )
-                        }
-                    }
-                },
             ) { innerPadding ->
-                Row(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(innerPadding),
-                ) {
-                    if (useRail && uiState.subScreen == SubScreen.NONE) {
-                        NavigationRail(
-                            containerColor = MaterialTheme.colorScheme.surface,
-                            modifier = Modifier.fillMaxHeight(),
-                        ) {
-                            StudioTab.entries.forEach { tab ->
-                                val selected = uiState.activeTab == tab
-                                NavigationRailItem(
-                                    selected = selected,
-                                    onClick = { viewModel.selectTab(tab) },
-                                    icon = {
-                                        Icon(
-                                            imageVector = tabIcon(tab, selected),
-                                            contentDescription = tab.label,
-                                        )
-                                    },
-                                    label = { Text(tab.label) },
-                                    colors = NavigationRailItemDefaults.colors(
-                                        selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                                        selectedTextColor = MaterialTheme.colorScheme.primary,
-                                        indicatorColor = MaterialTheme.colorScheme.primaryContainer,
-                                    ),
-                                    modifier = Modifier.testTag("nav_rail_${tab.name.lowercase()}"),
-                                )
-                            }
-                        }
-                    }
-
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxHeight(),
-                    ) {
+                Box(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
                         when (uiState.subScreen) {
                             SubScreen.TOOLCHAIN -> {
                                 ToolchainScreen(
@@ -304,103 +379,10 @@ fun PocketAppStudioApp(
                                     onBack = { viewModel.closeSubScreen() },
                                 )
                             }
-                            SubScreen.LIVE_STARTER -> {
-                                val live by viewModel.liveState.collectAsStateWithLifecycle()
-                                val tick by viewModel.livePreviewTick.collectAsStateWithLifecycle()
-                                LiveStarterScreen(
-                                    state = live,
-                                    onSend = { viewModel.sendLivePrompt(it) },
-                                    onVoice = {
-                                        runCatching {
-                                            voiceLauncher.launch(
-                                                Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
-                                                    .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                                                    .putExtra(RecognizerIntent.EXTRA_PROMPT, "Describe your app"),
-                                            )
-                                        }.onFailure { viewModel.showMessage("No speech recognizer on this phone") }
-                                    },
-                                    onInstall = { viewModel.installBuiltApk() },
-                                    onStyleChange = { viewModel.setLiveStyle(it) },
-                                    preview = {
-                                        LivePreviewPane(
-                                            apkPath = uiState.lastBuildResult?.takeIf { it.ok }?.apkPath,
-                                            packageName = uiState.activePabConfig?.packageName,
-                                            tick = tick,
-                                        )
-                                    },
-                                )
-                            }
-                            SubScreen.CLOUD_TEMPLATES -> {
-                                val cloud by viewModel.cloudState.collectAsStateWithLifecycle()
-                                CloudTemplatesScreen(
-                                    state = cloud,
-                                    templates = com.cue.pocketappbuilder.core.cloud.CloudTemplateCatalog.all,
-                                    onSaveToken = { viewModel.saveGithubToken(it) },
-                                    onBuild = { viewModel.startCloudTemplate(it) },
-                                    onInstall = { viewModel.installCloudApk() },
-                                    onBack = { viewModel.closeSubScreen() },
-                                )
-                            }
-                            SubScreen.LICENSES -> {
-                                LicensesScreen(
-                                    licensesMarkdown = uiState.thirdPartyLicensesText,
-                                    onBack = { viewModel.closeSubScreen() },
-                                )
-                            }
-                            SubScreen.NONE -> {
-                                when (uiState.activeTab) {
-                                    StudioTab.PROJECTS -> ProjectsScreen(
-                                        projects = projects,
-                                        activeProjectId = uiState.activeProjectId,
-                                        onCreateProject = { n, p, t, style -> viewModel.createProject(n, p, t, style) },
-                                        onOpenProject = { viewModel.openProject(it) },
-                                        onDeleteProject = { viewModel.deleteProject(it) },
-                                        onExportZip = { viewModel.exportActiveProjectZip() },
-                                        onImportZipClick = { zipPickerLauncher.launch(arrayOf("application/zip", "*/*")) },
-                                        onGenerateIcon = { b, r, g -> viewModel.generateProjectIcon(b, r, g) },
-                                        onOpenToolchain = { viewModel.openSubScreen(SubScreen.TOOLCHAIN) },
-                                        onOpenLiveStarter = { viewModel.openSubScreen(SubScreen.LIVE_STARTER) },
-                                        onOpenCloudTemplates = { viewModel.openSubScreen(SubScreen.CLOUD_TEMPLATES) },
-                                        onOpenDrawer = { drawerScope.launch { drawerState.open() } },
-                                        sdkInstalled = uiState.sdkInstalled,
-                                        selfCheckReady = uiState.selfCheckReady,
-                                    )
-                                    StudioTab.AGENT -> AgentScreen(
-                                        activeProjectId = uiState.activeProjectId,
-                                        settings = settings,
-                                        messages = agentMessages,
-                                        agentRunning = uiState.agentRunning,
-                                        agentStatus = uiState.agentStatus,
-                                        streamingText = uiState.agentStreamingText,
-                                        tokenUsage = uiState.agentTokenUsage,
-                                        pendingInstallApkPath = uiState.pendingInstallApkPath,
-                                        onSendPrompt = { viewModel.sendAgentPrompt(it) },
-                                        onStopAgent = { viewModel.cancelRunningTask() },
-                                        onApproveDiff = { viewModel.approveDiffCard(it) },
-                                        onRejectDiff = { viewModel.rejectDiffCard(it) },
-                                        onInstallApk = { viewModel.installBuiltApk(it) },
-                                        onReplyAskUser = { viewModel.replyToAskUser(it) },
-                                        onClearHistory = { viewModel.clearAgentHistory() },
-                                        onOpenSettings = { viewModel.selectTab(StudioTab.SETTINGS) },
-                                    )
-                                    StudioTab.FILES -> FilesScreen(
-                                        useSoraEditor = settings.soraEditor,
-                                        activeProjectId = uiState.activeProjectId,
-                                        fileTree = uiState.fileTree,
-                                        openFilePath = uiState.openFilePath,
-                                        openFileContent = uiState.openFileContent,
-                                        openFileDirty = uiState.openFileDirty,
-                                        issues = uiState.buildIssues,
-                                        jumpToLine = uiState.jumpToLine,
-                                        onJumpHandled = { viewModel.clearJumpToLine() },
-                                        onOpenFile = { viewModel.openFile(it) },
-                                        onContentChange = { viewModel.updateEditorContent(it) },
-                                        onSaveFile = { viewModel.saveCurrentFile() },
-                                        onCreateEntry = { p, dir -> viewModel.createFileOrFolder(p, dir) },
-                                        onRenameEntry = { o, n -> viewModel.renameEntry(o, n) },
-                                        onDeleteEntry = { viewModel.deleteEntry(it) },
-                                    )
-                                    StudioTab.BUILD -> BuildScreen(
+                            SubScreen.BUILD_TOOLS -> {
+                                Column(Modifier.fillMaxSize()) {
+                                    com.cue.pocketappbuilder.ui.components.StudioSubScreenHeader(title = "Build & publish", onBack = { viewModel.closeSubScreen() })
+                                    BuildScreen(
                                         activeProjectId = uiState.activeProjectId,
                                         pabConfig = uiState.activePabConfig,
                                         manifestPermissions = uiState.activeManifestPermissions,
@@ -424,39 +406,223 @@ fun PocketAppStudioApp(
                                         onOpenDependencies = { viewModel.openSubScreen(SubScreen.DEPENDENCIES) },
                                         onUpdateManifest = { lbl, perms -> viewModel.updateProjectManifest(lbl, perms) },
                                     )
-                                    StudioTab.SETTINGS -> SettingsScreen(
-                                        settings = settings,
-                                        mavenCacheBytes = uiState.mavenCacheBytes,
-                                        getProviderKey = { viewModel.getProviderKey(it) },
-                                        onSaveProviderKey = { p, k -> viewModel.saveProviderKey(p, k) },
-                                        onSetThemeMode = { viewModel.setThemeMode(it) },
-                                        onSetUiStyle = { viewModel.setUiStyle(it) },
-                                        onSetStudioMode = { viewModel.setStudioMode(it) },
-                                        onSetPlanApprovalMode = { viewModel.setPlanApprovalMode(it) },
-                                        onSetCacheLimitMb = { viewModel.setCacheLimitMb(it) },
-                                        onSetUiTesterEnabled = { viewModel.setUiTesterEnabled(it) },
-                                        onSetSoraEditor = { viewModel.setSoraEditor(it) },
-                                        onSetDebugCrashForwarder = { viewModel.setDebugCrashForwarder(it) },
-                                        onSetAutoApply = { viewModel.setAutoApplyDiffs(it) },
-                                        onSetStepCap = { viewModel.setAgentStepCap(it) },
-                                        onSetContextTokens = { viewModel.setContextWindowTokens(it) },
-                                        onSetActiveProvider = { viewModel.setActiveProvider(it) },
-                                        onSetFallbackProvider = { viewModel.setFallbackProvider(it) },
-                                        onSetCustomBaseUrl = { viewModel.setCustomBaseUrl(it) },
-                                        onSetProviderModel = { p, m -> viewModel.setProviderModel(p, m) },
-                                        onFetchModels = { viewModel.fetchModelsForActiveProvider() },
-                                        fetchedModels = uiState.fetchedModels,
-                                        modelsLoading = uiState.modelsLoading,
-                                        onClearMavenCache = { viewModel.clearMavenCache() },
-                                        onOpenToolchain = { viewModel.openSubScreen(SubScreen.TOOLCHAIN) },
-                                        onOpenReleaseKeys = { viewModel.openSubScreen(SubScreen.RELEASE_KEYS) },
-                                        onOpenLicenses = { viewModel.openSubScreen(SubScreen.LICENSES) },
-                                        onViewDiagnosticReport = { viewModel.showDiagnosticReportSnapshot() },
+                                }
+                            }
+                            SubScreen.LIVE_STARTER -> {
+                                val live by viewModel.liveState.collectAsStateWithLifecycle()
+                                val tick by viewModel.livePreviewTick.collectAsStateWithLifecycle()
+                                LiveStarterScreen(
+                                    state = live,
+                                    onSend = { viewModel.sendLivePrompt(it) },
+                                    onVoice = startVoice,
+                                    onInstall = { viewModel.installBuiltApk() },
+                                    onStyleChange = { viewModel.setLiveStyle(it) },
+                                    preview = {
+                                        LivePreviewPane(
+                                            apkPath = uiState.lastBuildResult?.takeIf { it.ok }?.apkPath,
+                                            packageName = uiState.activePabConfig?.packageName,
+                                            tick = tick,
+                                        )
+                                    },
+                                )
+                            }
+                            SubScreen.CLOUD_TEMPLATES -> {
+                                CloudTemplatesScreen(
+                                    state = cloud,
+                                    templates = com.cue.pocketappbuilder.core.cloud.CloudTemplateCatalog.all,
+                                    onSaveToken = { viewModel.saveGithubToken(it) },
+                                    onBuild = { viewModel.startCloudTemplate(it) },
+                                    onInstall = { viewModel.installCloudApk() },
+                                    onBack = { viewModel.closeSubScreen() },
+                                )
+                            }
+                            SubScreen.LICENSES -> {
+                                LicensesScreen(
+                                    licensesMarkdown = uiState.thirdPartyLicensesText,
+                                    onBack = { viewModel.closeSubScreen() },
+                                )
+                            }
+                            SubScreen.NONE -> {
+                                when (uiState.activeTab) {
+                                    StudioTab.HOME -> com.cue.pocketappbuilder.ui.shell.MyAppsScreen(
+                                        projects = projects,
+                                        websites = kinds.first,
+                                        toolchainReady = uiState.selfCheckReady,
+                                        onMenu = openDrawer,
+                                        onOpen = { viewModel.openProject(it, switchToFiles = false) },
+                                        onDelete = { viewModel.deleteProject(it) },
+                                        onNew = { byHandTemplate = null; showByHand = true },
+                                        onFixToolchain = { viewModel.openSubScreen(SubScreen.TOOLCHAIN) },
+                                        onUseTemplate = { byHandTemplate = it; showByHand = true },
                                     )
+                                    StudioTab.START -> com.cue.pocketappbuilder.ui.shell.StartScreen(
+                                        website = newApp.website,
+                                        planMode = settings.planApprovalMode,
+                                        framework = newApp.framework,
+                                        miuix = newApp.miuix,
+                                        attachmentName = newApp.attachmentName,
+                                        busy = uiState.agentRunning,
+                                        onPlanMode = { viewModel.setPlanApprovalMode(it) },
+                                        onSend = { viewModel.sendLivePrompt(it) },
+                                        onVoice = startVoice,
+                                        onPlus = onPlus,
+                                        onClearAttachment = { viewModel.clearAttachment() },
+                                        onMenu = openDrawer,
+                                        onGear = { showAdvanced = true },
+                                        onToggleWebsite = { viewModel.setNewAppWebsite(!newApp.website) },
+                                    )
+                                    StudioTab.HISTORY -> com.cue.pocketappbuilder.ui.shell.HistoryScreen(
+                                        projects = projects,
+                                        chatIds = kinds.second,
+                                        onMenu = openDrawer,
+                                        onOpen = { viewModel.openProject(it, switchToFiles = false) },
+                                    )
+                                    StudioTab.GALLERY -> com.cue.pocketappbuilder.ui.shell.GalleryScreen(
+                                        items = com.cue.pocketappbuilder.core.model.ProjectTemplate.entries.map {
+                                            com.cue.pocketappbuilder.ui.shell.GalleryItem(it.id, it.title, it.subtitle, cloud = false)
+                                        } + com.cue.pocketappbuilder.core.cloud.CloudTemplateCatalog.all.map {
+                                            com.cue.pocketappbuilder.ui.shell.GalleryItem("cloud_" + it.id, it.title, it.subtitle, cloud = true)
+                                        },
+                                        onMenu = openDrawer,
+                                        onUse = { g ->
+                                            if (g.cloud) {
+                                                viewModel.openSubScreen(SubScreen.CLOUD_TEMPLATES)
+                                            } else {
+                                                byHandTemplate = com.cue.pocketappbuilder.core.model.ProjectTemplate.entries.firstOrNull { it.id == g.id }
+                                                showByHand = true
+                                            }
+                                        },
+                                    )
+                                    StudioTab.DASHBOARD -> com.cue.pocketappbuilder.ui.shell.DashboardScreen(
+                                        usageLine = usageLine,
+                                        storageLine = storageLine,
+                                        onMenu = { dashboardMode = true; openDrawer() },
+                                        onItem = onDash,
+                                        onImport = { zipPickerLauncher.launch(arrayOf("application/zip", "*/*")) },
+                                        onNew = { showNewChooser = true },
+                                        onDocs = { openUrl("https://github.com/0xkabeno2/AppStudio#readme") },
+                                    )
+                                    StudioTab.SETTINGS -> Column(Modifier.fillMaxSize()) {
+                                        com.cue.pocketappbuilder.ui.components.StudioSubScreenHeader(title = "Settings", onBack = { viewModel.navigate(StudioTab.HOME) })
+                                        SettingsScreen(
+                                            settings = settings,
+                                            mavenCacheBytes = uiState.mavenCacheBytes,
+                                            getProviderKey = { viewModel.getProviderKey(it) },
+                                            onSaveProviderKey = { p, k -> viewModel.saveProviderKey(p, k) },
+                                            onSetThemeMode = { viewModel.setThemeMode(it) },
+                                            onSetUiStyle = { viewModel.setUiStyle(it) },
+                                            onSetStudioMode = { viewModel.setStudioMode(it) },
+                                            onSetPlanApprovalMode = { viewModel.setPlanApprovalMode(it) },
+                                            onSetCacheLimitMb = { viewModel.setCacheLimitMb(it) },
+                                            onSetUiTesterEnabled = { viewModel.setUiTesterEnabled(it) },
+                                            onSetSoraEditor = { viewModel.setSoraEditor(it) },
+                                            onSetDebugCrashForwarder = { viewModel.setDebugCrashForwarder(it) },
+                                            onSetAutoApply = { viewModel.setAutoApplyDiffs(it) },
+                                            onSetStepCap = { viewModel.setAgentStepCap(it) },
+                                            onSetContextTokens = { viewModel.setContextWindowTokens(it) },
+                                            onSetActiveProvider = { viewModel.setActiveProvider(it) },
+                                            onSetFallbackProvider = { viewModel.setFallbackProvider(it) },
+                                            onSetCustomBaseUrl = { viewModel.setCustomBaseUrl(it) },
+                                            onSetProviderModel = { p, m -> viewModel.setProviderModel(p, m) },
+                                            onFetchModels = { viewModel.fetchModelsForActiveProvider() },
+                                            fetchedModels = uiState.fetchedModels,
+                                            modelsLoading = uiState.modelsLoading,
+                                            onClearMavenCache = { viewModel.clearMavenCache() },
+                                            onOpenToolchain = { viewModel.openSubScreen(SubScreen.TOOLCHAIN) },
+                                            onOpenReleaseKeys = { viewModel.openSubScreen(SubScreen.RELEASE_KEYS) },
+                                            onOpenLicenses = { viewModel.openSubScreen(SubScreen.LICENSES) },
+                                            onViewDiagnosticReport = { viewModel.showDiagnosticReportSnapshot() },
+                                            githubConnected = cloud.hasToken,
+                                            onSaveGithubToken = { viewModel.saveGithubToken(it) },
+                                            onLinkWebsite = { u, b -> viewModel.linkWebsite(u, b) },
+                                            onOpenSampleApps = { viewModel.openSubScreen(SubScreen.CLOUD_TEMPLATES) },
+                                            onOpenLiveStarter = { viewModel.openSubScreen(SubScreen.LIVE_STARTER) },
+                                        )
+                                    }
+                                    StudioTab.PROJECT -> com.cue.pocketappbuilder.ui.shell.ProjectView(
+                                        name = uiState.activePabConfig?.appName ?: "App",
+                                        isWebsite = isWebsite,
+                                        tab = projectTab,
+                                        running = uiState.buildRunning,
+                                        status = when {
+                                            uiState.agentRunning -> uiState.agentStatus.ifBlank { "AI is working…" }
+                                            uiState.buildRunning -> uiState.buildCurrentStep
+                                            preview.building -> "Updating preview…"
+                                            else -> settings.selectedModelByProvider[settings.activeProviderId].orEmpty()
+                                        },
+                                        onTab = { viewModel.setProjectTab(it) },
+                                        onBack = { viewModel.navigate(StudioTab.HOME) },
+                                        onRun = { if (isWebsite) viewModel.setProjectTab(com.cue.pocketappbuilder.ui.preview.ProjectTab.PREVIEW) else viewModel.runOnDevice() },
+                                        onMore = { showMore = true },
+                                    ) { tab ->
+                                        when (tab) {
+                                            com.cue.pocketappbuilder.ui.preview.ProjectTab.CHAT -> AgentScreen(
+                                                activeProjectId = uiState.activeProjectId,
+                                                settings = settings,
+                                                messages = agentMessages,
+                                                agentRunning = uiState.agentRunning,
+                                                agentStatus = uiState.agentStatus,
+                                                streamingText = uiState.agentStreamingText,
+                                                tokenUsage = uiState.agentTokenUsage,
+                                                pendingInstallApkPath = uiState.pendingInstallApkPath,
+                                                onSendPrompt = { viewModel.sendAgentPrompt(it) },
+                                                onStopAgent = { viewModel.cancelRunningTask() },
+                                                onApproveDiff = { viewModel.approveDiffCard(it) },
+                                                onRejectDiff = { viewModel.rejectDiffCard(it) },
+                                                onInstallApk = { viewModel.installBuiltApk(it) },
+                                                onReplyAskUser = { viewModel.replyToAskUser(it) },
+                                                onClearHistory = { viewModel.clearAgentHistory() },
+                                                onOpenSettings = { viewModel.navigate(StudioTab.SETTINGS) },
+                                            )
+                                            com.cue.pocketappbuilder.ui.preview.ProjectTab.PREVIEW -> if (isWebsite) {
+                                                val root = projects.firstOrNull { it.id == uiState.activeProjectId }?.rootPath
+                                                if (root != null) com.cue.pocketappbuilder.ui.preview.WebsitePreview(
+                                                    siteDir = com.cue.pocketappbuilder.core.web.WebsiteManager.siteDir(java.io.File(root)),
+                                                    tick = preview.tick,
+                                                    dark = preview.dark,
+                                                    onDark = { viewModel.setPreviewDark(it) },
+                                                    onFixWithAi = { viewModel.websiteFixWithAi(it) },
+                                                )
+                                            } else com.cue.pocketappbuilder.ui.preview.ProjectPreviewPanel(
+                                                state = preview,
+                                                isMiuix = uiState.activePabConfig?.uiStyle == "miuix",
+                                                onToggleStyle = { viewModel.setLiveStyle(uiState.activePabConfig?.uiStyle != "miuix") },
+                                                onDark = { viewModel.setPreviewDark(it) },
+                                                onRotate = { viewModel.togglePreviewLandscape() },
+                                                onReload = { viewModel.reloadPreview() },
+                                                onRun = { viewModel.runOnDevice() },
+                                                onInspect = { viewModel.setPreviewInspect(it) },
+                                                onTapped = { viewModel.onPreviewTapped(it) },
+                                                onCrash = { viewModel.onPreviewCrash(it) },
+                                                onFixWithAi = { viewModel.fixPreviewWithAi() },
+                                                onApplyEdit = { t, a, b, c, d, e -> viewModel.applyElementEdit(t, a, b, c, d, e) },
+                                                onShowCode = { viewModel.showElementCode(it) },
+                                                onAskAi = { t, r -> viewModel.askAiAboutElement(t, r) },
+                                                onDismissTapped = { viewModel.dismissTapped() },
+                                            )
+                                            com.cue.pocketappbuilder.ui.preview.ProjectTab.CODE -> FilesScreen(
+                                                useSoraEditor = settings.soraEditor,
+                                                activeProjectId = uiState.activeProjectId,
+                                                fileTree = uiState.fileTree,
+                                                openFilePath = uiState.openFilePath,
+                                                openFileContent = uiState.openFileContent,
+                                                openFileDirty = uiState.openFileDirty,
+                                                issues = uiState.buildIssues,
+                                                jumpToLine = uiState.jumpToLine,
+                                                onJumpHandled = { viewModel.clearJumpToLine() },
+                                                onOpenFile = { viewModel.openFile(it) },
+                                                onContentChange = { viewModel.updateEditorContent(it) },
+                                                onSaveFile = { viewModel.saveCurrentFile() },
+                                                onCreateEntry = { p, dir -> viewModel.createFileOrFolder(p, dir) },
+                                                onRenameEntry = { o, n -> viewModel.renameEntry(o, n) },
+                                                onDeleteEntry = { viewModel.deleteEntry(it) },
+                                                recentlyChanged = uiState.recentlyChangedFiles,
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }
-                    }
                 }
             }
             }
@@ -496,112 +662,4 @@ fun PocketAppStudioApp(
             }
         }
     }
-}
-
-@Composable
-private fun ExpressiveStudioBottomBar(
-    activeTab: StudioTab,
-    onSelectTab: (StudioTab) -> Unit,
-) {
-    Column(modifier = Modifier.fillMaxWidth()) {
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-        NavigationBar(
-            containerColor = MaterialTheme.colorScheme.surface,
-            tonalElevation = 0.dp,
-            windowInsets = WindowInsets.navigationBars,
-        ) {
-            StudioTab.entries.forEach { tab ->
-                val selected = activeTab == tab
-                NavigationBarItem(
-                    selected = selected,
-                    onClick = { onSelectTab(tab) },
-                    icon = {
-                        Icon(
-                            imageVector = tabIcon(tab, selected),
-                            contentDescription = tab.label,
-                        )
-                    },
-                    label = {
-                        Text(
-                            text = tab.label,
-                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                        )
-                    },
-                    colors = NavigationBarItemDefaults.colors(
-                        selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                        selectedTextColor = MaterialTheme.colorScheme.primary,
-                        indicatorColor = MaterialTheme.colorScheme.primaryContainer,
-                        unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                        unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                    ),
-                    modifier = Modifier.testTag("nav_tab_${tab.name.lowercase()}"),
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun MiuixStudioBottomBar(
-    activeTab: StudioTab,
-    onSelectTab: (StudioTab) -> Unit,
-) {
-    Surface(
-        color = MiuixTheme.colorScheme.surface,
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
-            HorizontalDivider(color = MiuixTheme.colorScheme.dividerLine, thickness = 0.75.dp)
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .navigationBarsPadding()
-                    .padding(horizontal = 6.dp, vertical = 6.dp),
-                horizontalArrangement = Arrangement.SpaceEvenly,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                StudioTab.entries.forEach { tab ->
-                    val selected = activeTab == tab
-                    val tint = if (selected) {
-                        MiuixTheme.colorScheme.primary
-                    } else {
-                        MiuixTheme.colorScheme.onSurfaceVariantSummary
-                    }
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center,
-                        modifier = Modifier
-                            .weight(1f)
-                            .minimumInteractiveComponentSize()
-                            .clip(RoundedCornerShape(14.dp))
-                            .clickable { onSelectTab(tab) }
-                            .padding(vertical = 6.dp)
-                            .testTag("nav_tab_${tab.name.lowercase()}"),
-                    ) {
-                        Icon(
-                            imageVector = tabIcon(tab, selected),
-                            contentDescription = tab.label,
-                            tint = tint,
-                            modifier = Modifier.size(22.dp),
-                        )
-                        Spacer(Modifier.height(3.dp))
-                        Text(
-                            text = tab.label,
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-                            color = tint,
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-private fun tabIcon(tab: StudioTab, selected: Boolean) = when (tab) {
-    StudioTab.PROJECTS -> if (selected) Icons.Filled.Folder else Icons.Outlined.Folder
-    StudioTab.AGENT -> if (selected) Icons.Filled.SmartToy else Icons.Outlined.SmartToy
-    StudioTab.FILES -> if (selected) Icons.Filled.Code else Icons.Outlined.Code
-    StudioTab.BUILD -> if (selected) Icons.Filled.Build else Icons.Outlined.Build
-    StudioTab.SETTINGS -> if (selected) Icons.Filled.Settings else Icons.Outlined.Settings
 }

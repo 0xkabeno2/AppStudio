@@ -53,6 +53,11 @@
             android:process=":kotlinc" />
 
         <service
+            android:name="com.cue.pocketappbuilder.service.RemotePreviewService"
+            android:exported="false"
+            android:process=":preview" />
+
+        <service
             android:name="com.cue.pocketappbuilder.service.LayoutPreviewService"
             android:exported="false"
             android:process=":preview" />

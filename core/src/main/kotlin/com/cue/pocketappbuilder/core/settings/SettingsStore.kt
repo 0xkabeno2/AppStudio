@@ -21,12 +21,12 @@ enum class ThemeMode(val id: String, val label: String) {
     KELIVO("kelivo", "Kelivo teal (dark)");
 
     companion object {
-        fun fromId(id: String?): ThemeMode = entries.firstOrNull { it.id == id } ?: LIGHT
+        fun fromId(id: String?): ThemeMode = if (id == "kelivo") DARK else entries.firstOrNull { it.id == id } ?: DARK
     }
 }
 
 enum class UiStyle(val id: String, val label: String) {
-    MATERIAL_YOU("material_you", "Material You"),
+    MATERIAL_YOU("material_you", "Material 3"),
     MIUIX("miuix", "MIUIX");
 
     companion object {
@@ -49,7 +49,7 @@ enum class StudioMode(val id: String, val label: String, val description: String
 }
 
 data class StudioSettings(
-    val themeMode: ThemeMode = ThemeMode.LIGHT,
+    val themeMode: ThemeMode = ThemeMode.DARK,
     val uiStyle: UiStyle = UiStyle.MATERIAL_YOU,
     val studioMode: StudioMode = StudioMode.ADVANCED,
     val hasCompletedOnboarding: Boolean = false,

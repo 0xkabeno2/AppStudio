@@ -32,35 +32,45 @@ class PocketAppStudioUiTest {
     @get:Rule
     val composeRule = createAndroidComposeRule<MainActivity>()
 
+    private fun back() {
+        composeRule.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        composeRule.waitForIdle()
+    }
+
+    /** Opens the side drawer from any top-level screen and taps one entry. */
+    private fun drawer(tag: String) {
+        composeRule.waitForIdle()
+        if (composeRule.onAllNodesWithTag("open_drawer").fetchSemanticsNodes().isEmpty()) back()
+        composeRule.onNodeWithTag("open_drawer").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag(tag).performClick()
+        composeRule.waitForIdle()
+    }
+
     @Test
-    fun `bottom tabs switch cleanly and settings theme and diagnostic dialog work`() {
+    fun `drawer destinations switch cleanly and settings theme and diagnostic dialog work`() {
         composeRule.waitForIdle()
 
-        // Projects tab is initial
-        composeRule.onNodeWithTag("nav_tab_projects").performClick()
-        composeRule.waitForIdle()
+        // My apps is the home screen
         composeRule.onNodeWithTag("new_project_fab").assertIsDisplayed()
 
-        // Navigate across all 5 tabs
-        listOf("agent", "files", "build", "settings", "projects").forEach { tab ->
-            composeRule.onNodeWithTag("nav_tab_$tab").performClick()
-            composeRule.waitForIdle()
-        }
+        // Every drawer destination opens
+        drawer("drawer_playground")
+        composeRule.onNodeWithTag("start_screen").assertIsDisplayed()
+        drawer("drawer_history")
+        drawer("drawer_gallery")
+        drawer("drawer_dashboard")
+        drawer("nav_tab_projects")
+        composeRule.onNodeWithTag("new_project_fab").assertIsDisplayed()
 
-        // Go to Settings, toggle Dark theme, switch to MIUIX UI style, navigate tabs, then open Diagnostic Report
-        composeRule.onNodeWithTag("nav_tab_settings").performClick()
-        composeRule.waitForIdle()
+        // Settings: toggle Dark theme, switch to MIUIX, open the Diagnostic Report
+        drawer("nav_tab_settings")
         openSettingsSection("color")
         composeRule.onNodeWithTag("theme_chip_dark").performScrollTo().performClick()
         composeRule.waitForIdle()
 
         clickInSection("color", "ui_style_chip_miuix")
         composeRule.waitForIdle()
-
-        listOf("projects", "build", "settings").forEach { tab ->
-            composeRule.onNodeWithTag("nav_tab_$tab").performClick()
-            composeRule.waitForIdle()
-        }
 
         clickInSection("cache", "settings_view_diagnostic_button")
         composeRule.waitUntil(timeoutMillis = 5_000) {
@@ -70,7 +80,7 @@ class PocketAppStudioUiTest {
         composeRule.onNodeWithText("Not now").performClick()
         composeRule.waitForIdle()
 
-        // Back to Material You + Light mode, and verify Starter/Advanced mode toggle
+        // Back to Material 3 + Light mode, and verify Starter/Advanced mode toggle
         openSettingsSection("color")
         composeRule.onNodeWithTag("ui_style_chip_material_you").performScrollTo().performClick()
         composeRule.waitForIdle()
@@ -86,10 +96,9 @@ class PocketAppStudioUiTest {
     fun `create edit save across templates and preserve project across activity recreation`() {
         composeRule.waitForIdle()
 
-        // Create a project for each template type
+        // Create a project for each template type (Build by hand), each opens in the Code tab
         for ((idx, tpl) in ProjectTemplate.entries.withIndex()) {
-            composeRule.onNodeWithTag("nav_tab_projects").performClick()
-            composeRule.waitForIdle()
+            if (composeRule.onAllNodesWithTag("new_project_fab").fetchSemanticsNodes().isEmpty()) back()
             composeRule.onNodeWithTag("new_project_fab").performClick()
             composeRule.waitUntil(timeoutMillis = 5_000) {
                 composeRule.onAllNodesWithTag("new_project_name_input").fetchSemanticsNodes().isNotEmpty()
@@ -105,6 +114,7 @@ class PocketAppStudioUiTest {
                 composeRule.onAllNodesWithText("Saved •", substring = true).fetchSemanticsNodes().isNotEmpty() ||
                     composeRule.onAllNodesWithText("Unsaved", substring = true).fetchSemanticsNodes().isNotEmpty()
             }
+            if (idx != ProjectTemplate.entries.lastIndex) back()
         }
 
         // Edit and save active file
@@ -115,14 +125,14 @@ class PocketAppStudioUiTest {
             composeRule.onAllNodesWithText("Saved •", substring = true).fetchSemanticsNodes().isNotEmpty()
         }
 
-        // Recreate Activity (simulates rotation / configuration change)
+        // Recreate Activity (simulates rotation / configuration change): the project view comes back
         composeRule.activityRule.scenario.recreate()
         composeRule.waitUntil(timeoutMillis = 5_000) {
-            composeRule.onAllNodesWithTag("nav_tab_projects").fetchSemanticsNodes().isNotEmpty()
+            composeRule.onAllNodesWithTag("project_view").fetchSemanticsNodes().isNotEmpty()
         }
-        composeRule.onNodeWithTag("nav_tab_projects").performClick()
+        back()
         composeRule.waitUntil(timeoutMillis = 5_000) {
-            composeRule.onAllNodesWithText("Pocket App Studio", substring = true).fetchSemanticsNodes().isNotEmpty()
+            composeRule.onAllNodesWithTag("projects_list").fetchSemanticsNodes().isNotEmpty()
         }
         // The list is lazy: scroll each expected item into composition before asserting it.
         composeRule.onNodeWithTag("projects_list").performScrollToNode(hasText("${ProjectTemplate.entries.size} total", substring = true))

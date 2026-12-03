@@ -468,19 +468,20 @@ fun ProjectsScreen(
 }
 
 @Composable
-private fun NewProjectDialog(
+internal fun NewProjectDialog(
     initialUiStyle: UiStyle,
     onDismiss: () -> Unit,
     onConfirm: (String, String, ProjectTemplate, UiStyle) -> Unit,
+    initialTemplate: ProjectTemplate? = null,
 ) {
-    var name by remember { mutableStateOf("Counter App") }
+    var name by remember { mutableStateOf(initialTemplate?.title ?: "Counter App") }
     var pkg by remember { mutableStateOf("com.example.counter") }
-    var selectedTemplate by remember { mutableStateOf(ProjectTemplate.EMPTY_JAVA_XML) }
+    var selectedTemplate by remember { mutableStateOf(initialTemplate ?: ProjectTemplate.EMPTY_JAVA_XML) }
     var selectedStyle by remember { mutableStateOf(initialUiStyle) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Create Android Project") },
+        title = { Text("Build by hand") },
         text = {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()),

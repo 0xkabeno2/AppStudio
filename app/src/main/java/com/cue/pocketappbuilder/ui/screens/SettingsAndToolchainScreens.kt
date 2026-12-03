@@ -197,7 +197,7 @@ internal fun SettingsDetailScreen(
 
             Text("Color Mode", style = MaterialTheme.typography.labelLarge)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                ThemeMode.entries.forEach { mode ->
+                ThemeMode.entries.filter { it != ThemeMode.KELIVO }.forEach { mode ->
                     StudioFilterPill(
                         selected = settings.themeMode == mode,
                         onClick = { onSetThemeMode(mode) },

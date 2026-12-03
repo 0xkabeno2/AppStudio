@@ -206,10 +206,11 @@ fun FilesScreen(
                             )
                             Spacer(Modifier.width(8.dp))
                             Text(
-                                text = node.name,
+                                text = if (node.relativePath in recentlyChanged) "${node.name}  •  changed by AI" else node.name,
                                 style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-                                color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+                                fontWeight = if (selected || node.relativePath in recentlyChanged) FontWeight.Bold else FontWeight.Normal,
+                                color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer
+                                    else if (node.relativePath in recentlyChanged) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurface,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f),
