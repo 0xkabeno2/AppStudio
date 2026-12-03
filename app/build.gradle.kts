@@ -216,3 +216,16 @@ configurations.configureEach {
   exclude(group = "net.java.dev.jna")
   exclude(group = "javax.inject", module = "javax.inject")
 }
+
+// Robolectric runtime jar fetched by Gradle (cached, retried) instead of at test time; tests run offline (CI flake fix).
+val robolectricRuntime by configurations.creating { isTransitive = false }
+dependencies { robolectricRuntime("org.robolectric:android-all-instrumented:15-robolectric-13954326-i7") }
+val prepareRobolectricRuntime = tasks.register<Copy>("prepareRobolectricRuntime") {
+  from(robolectricRuntime)
+  into(layout.buildDirectory.dir("robolectric-runtime"))
+}
+tasks.withType<Test>().configureEach {
+  dependsOn(prepareRobolectricRuntime)
+  systemProperty("robolectric.offline", "true")
+  systemProperty("robolectric.dependency.dir", layout.buildDirectory.dir("robolectric-runtime").get().asFile.absolutePath)
+}

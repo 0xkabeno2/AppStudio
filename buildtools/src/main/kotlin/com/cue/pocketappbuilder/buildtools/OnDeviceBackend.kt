@@ -472,7 +472,10 @@ class OnDeviceBackend(
             onStep("Sign & verify APK")
             crashReportStore.markRunStep("build", "apksig_sign")
             val alias = pab.releaseKeyAlias
-            if (variant == "release" && !alias.isNullOrBlank()) {
+            if (variant == "preview") {
+                // Live preview APKs are loaded in-process by the Studio, never installed: skip signing (K fast path).
+                finalApk.delete(); unsignedApk.copyTo(finalApk, overwrite = true)
+            } else if (variant == "release" && !alias.isNullOrBlank()) {
                 require(!releasePassword.isNullOrBlank()) {
                     "Release keystore password is required for signing with '$alias'."
                 }

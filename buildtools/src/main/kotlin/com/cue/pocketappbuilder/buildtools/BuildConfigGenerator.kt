@@ -16,7 +16,7 @@ object BuildConfigGenerator {
         val resolved = pab.resolveVariant(variant)
         val pkgDir = File(genDir, pab.packageName.replace('.', '/')).apply { mkdirs() }
         val outFile = File(pkgDir, "BuildConfig.java")
-        val isDebug = variant.equals("debug", ignoreCase = true)
+        val isDebug = variant.equals("debug", ignoreCase = true) || variant.equals("preview", ignoreCase = true)
 
         val sb = StringBuilder()
         sb.appendLine("/**")
