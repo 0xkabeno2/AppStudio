@@ -1,3 +1,6 @@
+import java.net.URI
+import java.security.MessageDigest
+import java.util.zip.ZipFile
 import com.cue.pocketappbuilder.buildchecks.CheckArtApisTask
 import com.cue.pocketappbuilder.buildchecks.PrepareKotlincStdlibTask
 import com.google.gms.googleservices.GoogleServicesPlugin.MissingGoogleServicesStrategy
@@ -242,11 +245,11 @@ abstract class PreparePocketBaseTask : DefaultTask() {
   fun run() {
     val out = outputDir.get().asFile.apply { deleteRecursively(); mkdirs() }
     val zip = File(temporaryDir, "pocketbase.zip")
-    java.net.URI(url.get()).toURL().openStream().use { input -> zip.outputStream().use { input.copyTo(it) } }
-    val digest = java.security.MessageDigest.getInstance("SHA-256").digest(zip.readBytes()).joinToString("") { "%02x".format(it) }
+    URI(url.get()).toURL().openStream().use { input -> zip.outputStream().use { input.copyTo(it) } }
+    val digest = MessageDigest.getInstance("SHA-256").digest(zip.readBytes()).joinToString("") { "%02x".format(it) }
     check(digest == sha256.get()) { "PocketBase checksum mismatch: $digest" }
     val abiDir = File(out, "arm64-v8a").apply { mkdirs() }
-    java.util.zip.ZipFile(zip).use { z ->
+    ZipFile(zip).use { z ->
       val entry = z.getEntry("pocketbase") ?: error("pocketbase binary missing in zip")
       z.getInputStream(entry).use { input -> File(abiDir, "libpocketbase.so").outputStream().use { input.copyTo(it) } }
     }
