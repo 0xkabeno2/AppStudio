@@ -3,12 +3,26 @@ READ FIRST — HANDOFF TO NEXT AGENT (Nabil's VPS + GitHub Hark account)
 Written by Hark, 2026-12-02 ~12:50 CET. Supersedes docs/HANDOFF_GEMINI_PHASE0.txt.
 =====================================================================
 
-0. CURRENT STATE (updated 2026-12-03, v0.5.0 work on branch wip)
-- v0.4.0 (code 9) released 2026-12-02 from main. Counter App built on Moto G54 (Android 16): BUILD SUCCESSFUL 5.3 s.
-- v0.5.0 plan (Nabil "go" 2026-12-03 11:38): I release hygiene, K live preview everywhere, J AI Studio-style
-  layout (Material 3 default + MIUIX switch, Kelivo look dropped), N website projects, M learn as you build, L free tools.
-- I: release R8 shrink + shrinkResources (shrink only, no obfuscation, D21); targetSdk 36; live preview resources via
-  ResourcesLoader on API 30+. CI builds the minified release and checks toolchain classes survive.
+0. CURRENT STATE (updated 2026-12-03 12:30 CET, branch wip @ b65109c, CI run 47092523075 green)
+- v0.4.0 (code 9) released 2026-12-02. v0.5.0 work done on wip, NOT released, NOT device-tested. Version still 0.4.0/9
+  in app/build.gradle.kts; bump to 0.5.0/10 only on "release".
+- I: release R8 shrink + shrinkResources, no obfuscation (D21); targetSdk 36; ResourcesLoader preview; Gradle heap 10 GB.
+  CI builds the minified release (64.4 MB) and checks toolchain classes survive. Robolectric runtime via Gradle, offline.
+- K: live preview (D22). service/RemotePreviewService (:preview, SurfaceControlViewHost, API 30+; in-process below),
+  service/LivePreviewHost (entry -> top-level @Composable -> XML layout, app theme, dark), ui/preview/* (panel with phone
+  frame + rail, inspector, SourceEditor write-back, PlainErrors). VM.requestPreview: debounced 600 ms "preview" variant
+  build (unsigned, no sign step) after save / AI turn / diff approve / style switch. NOT done: true incremental compile and
+  per-class dex (full ECJ/kotlinc each time, resource + lib caches only). Compose inspector edits text only; other
+  Compose edits go to the AI.
+- J: AI-workspace shell (D23): ui/shell/StudioShell.kt. Drawer (Playground, History, Learn, New app, My apps, Gallery,
+  Dashboard + sub-menu, Free tools, Docs), Start composer, My apps home, Chat|Preview|Code pill, more sheet. Material 3
+  dark default, MIUIX switch in Settings, Kelivo theme hidden (stored "kelivo" maps to dark). UI tests updated.
+- N: websites (D24): core/web/WebsiteManager. Website = WebView project, site in app/src/main/assets, marker
+  .pab/website.json. WebView preview with widths, dark, JS errors + Fix with AI. Publish to new GitHub Pages repo, or
+  push for linked sites (Settings > Linked websites); backup before pull/publish, Undo = restore newest. SFTP/FTP later.
+- M: learn mode switch, What changed card, Explain this file, Learn lessons (ui/shell/LearnAndTools.kt).
+- L: Free tools: Maven Central + GitHub search, PocketBase 0.40.6 (MIT) as libpocketbase.so on 127.0.0.1:8090 (D25).
+- Still missing: Gallery/model picker screenshots from Nabil (built as template grid and dropdown sheet).
 - Builds and tests run only on GitHub Actions. Nothing is device-tested until Nabil says so.
 
 1. OWNER RULES (strict)
