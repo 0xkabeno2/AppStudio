@@ -1335,8 +1335,8 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 _newApp.update { it.copy(attachmentBase64 = null, attachmentName = if (it.pendingUploads.isEmpty()) null else it.attachmentName) }
                 runCatching { File(projectRepo.requireProjectRoot(pid), ".pab/agent_used").apply { parentFile?.mkdirs() }.writeText("1") }
                 val site = if (_activeIsWebsite.value) "\n[This is a website project: edit only files in app/src/main/assets/ (index.html, CSS, JS). Plain HTML/CSS/JS, CDN libraries allowed, no npm.]" else ""
-                val fullPrompt = (if (np.instructions.isNotBlank()) "[Custom instructions from the user: ${np.instructions}]\n\n" else "") + prompt + site
-                    + (if (_learnMode.value) "\n[Learn mode: after the changes, explain each step in simple words for a beginner.]" else "")
+                val fullPrompt = (if (np.instructions.isNotBlank()) "[Custom instructions from the user: ${np.instructions}]\n\n" else "") + prompt + site +
+                    (if (_learnMode.value) "\n[Learn mode: after the changes, explain each step in simple words for a beginner.]" else "")
                 val summary = agentEngine.runAgentTurn(
                     projectId = pid,
                     userPrompt = fullPrompt,
