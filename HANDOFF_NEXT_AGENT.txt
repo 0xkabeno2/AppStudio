@@ -3,24 +3,13 @@ READ FIRST — HANDOFF TO NEXT AGENT (Nabil's VPS + GitHub Hark account)
 Written by Hark, 2026-12-02 ~12:50 CET. Supersedes docs/HANDOFF_GEMINI_PHASE0.txt.
 =====================================================================
 
-0. WHAT HARK CHANGED IN THIS ZIP (code only, NOT compiled, NOT tested)
-- gradle/libs.versions.toml: miuix 0.8.5 -> 0.8.8 (latest on Maven Central 2026-12-02). Check API breaks in theme/Theme.kt and StudioUiKit.kt.
-- NEW ui/screens/SettingsHomeScreen.kt: Kelivo/RikkaHub-style Settings. Search bar + grouped rounded cards
-  (General: color mode, style, workspace mode, replay guide | Models & Services: providers, default model, agent |
-  Tools: toolchain, dependencies & cache, signing keys, diagnostics | About: licenses). Same SettingsScreen
-  signature, so PocketAppStudioApp.kt is untouched. Rows open the old controls one section at a time.
-- ui/screens/SettingsAndToolchainScreens.kt: old SettingsScreen renamed to internal SettingsDetailScreen(section, ...);
-  each accordion shows only for its SettingsSection; header hidden. Accordions start expanded.
-  -> PocketAppStudioUiTest / any test clicking "accordion_appearance" etc. must first click "settings_row_style"
-     (or other settings_row_* tags). Update those tests.
-- NEW ui/starter/LiveStarterScreen.kt: requirement E UI (split screen: streaming reasoning/plan/code on top,
-  live preview + Material You/MIUIX toggle below, Install button when APK ready, composer with voice). Pure UI,
-  NOT wired yet.
-- NEW service/LivePreviewHost.kt: DexClassLoader + private AssetManager preview of a built (uninstalled) APK via a
-  generated `<pkg>.PocketPreviewEntry.createView(Context): View`. Skeleton, NOT wired.
-- LICENSE (GPL-3.0) added at root. DECISIONS.md: D5 marked superseded (kotlinc is real), D12 license, D13 settings.
-- docs/design/*.jpg: Kelivo screenshots = the target look (dark teal, search settings, grouped cards, side drawer
-  with chat history, rounded composer with tool chips, model name under the title).
+0. CURRENT STATE (updated 2026-12-03, v0.5.0 work on branch wip)
+- v0.4.0 (code 9) released 2026-12-02 from main. Counter App built on Moto G54 (Android 16): BUILD SUCCESSFUL 5.3 s.
+- v0.5.0 plan (Nabil "go" 2026-12-03 11:38): I release hygiene, K live preview everywhere, J AI Studio-style
+  layout (Material 3 default + MIUIX switch, Kelivo look dropped), N website projects, M learn as you build, L free tools.
+- I: release R8 shrink + shrinkResources (shrink only, no obfuscation, D21); targetSdk 36; live preview resources via
+  ResourcesLoader on API 30+. CI builds the minified release and checks toolchain classes survive.
+- Builds and tests run only on GitHub Actions. Nothing is device-tested until Nabil says so.
 
 1. OWNER RULES (strict)
 - Never claim anything works on a device. VPS + GitHub Actions CI are the build/test bench; Nabil tests on his phone (Moto G54, Android 16).

@@ -20,7 +20,7 @@ android {
   defaultConfig {
     applicationId = "pocket.app.studio"
     minSdk = 26
-    targetSdk = 35
+    targetSdk = 36
     versionCode = appVersionCode
     versionName = appVersionName
     multiDexEnabled = true
@@ -49,7 +49,8 @@ android {
   buildTypes {
     release {
       isCrunchPngs = false
-      isMinifyEnabled = false
+      isMinifyEnabled = true
+      isShrinkResources = true
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
       ndk {
         abiFilters += listOf("arm64-v8a")

@@ -39,3 +39,59 @@
 -keep class com.cue.pocketappbuilder.kotlinc.** { *; }
 -keepattributes *Annotation*,Signature,InnerClasses,EnclosingMethod
 
+
+# ---- v0.5.0 release shrinking (D21) ----
+# Shrink only: names stay readable so reflection, ServiceLoader and the on-phone toolchain keep working.
+-dontobfuscate
+-dontoptimize
+-ignorewarnings
+-dontwarn **
+-keepattributes *Annotation*,Signature,InnerClasses,EnclosingMethod,Exceptions,SourceFile,LineNumberTable,RuntimeVisible*Annotations,AnnotationDefault,MethodParameters
+# Our own code (Moshi reflection models, Retrofit interfaces, preview entry points, :kotlinc process).
+-keep class com.cue.pocketappbuilder.** { *; }
+-keep class pocket.app.studio.** { *; }
+# On-phone toolchain: compilers, dexer, signer, resolver, merger (loaded by name / reflection / ServiceLoader).
+-keep class org.eclipse.jdt.** { *; }
+-keep class com.android.tools.** { *; }
+-keep class com.android.apksig.** { *; }
+-keep class com.android.manifmerger.** { *; }
+-keep class com.android.utils.** { *; }
+-keep class com.android.ide.** { *; }
+-keep class com.android.resources.** { *; }
+-keep class com.android.sdklib.** { *; }
+-keep class com.android.prefs.** { *; }
+-keep class com.android.xml.** { *; }
+-keep class com.android.io.** { *; }
+-keep class com.android.builder.** { *; }
+-keep class com.google.common.** { *; }
+-keep class kotlin.** { *; }
+-keep class kotlinx.** { *; }
+-keep class org.jetbrains.** { *; }
+-keep class org.intellij.** { *; }
+-keep class it.unimi.dsi.fastutil.** { *; }
+-keep class org.picocontainer.** { *; }
+-keep class net.rubygrapefruit.** { *; }
+-keep class one.util.streamex.** { *; }
+-keep class org.lsposed.** { *; }
+# Git, editor, TextMate grammars, diff, json, QR.
+-keep class org.eclipse.jgit.** { *; }
+-keep class org.slf4j.** { *; }
+-keep class com.googlecode.javaewah.** { *; }
+-keep class io.github.rosemoe.** { *; }
+-keep class org.eclipse.tm4e.** { *; }
+-keep class org.joni.** { *; }
+-keep class org.jcodings.** { *; }
+-keep class com.github.difflib.** { *; }
+-keep class org.json.** { *; }
+-keep class com.google.zxing.** { *; }
+# Networking + JSON reflection.
+-keep class com.squareup.moshi.** { *; }
+-keep class retrofit2.** { *; }
+-keep class okhttp3.** { *; }
+-keep class okio.** { *; }
+-keepclassmembers,allowobfuscation interface * { @retrofit2.http.* <methods>; }
+-keep class * extends java.lang.Exception
+-keepclassmembers enum * { *; }
+-keep class * implements java.io.Serializable { *; }
+# Anything named in META-INF/services must survive.
+-keepnames class * implements javax.annotation.processing.Processor

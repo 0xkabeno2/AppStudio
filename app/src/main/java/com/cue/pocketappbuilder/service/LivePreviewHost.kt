@@ -2,6 +2,11 @@ package com.cue.pocketappbuilder.service
 
 import android.content.Context
 import android.content.res.AssetManager
+import android.content.res.Configuration
+import android.content.res.loader.ResourcesLoader
+import android.content.res.loader.ResourcesProvider
+import android.os.Build
+import android.os.ParcelFileDescriptor
 import android.content.res.Resources
 import android.view.View
 import dalvik.system.DexClassLoader
@@ -39,9 +44,22 @@ class LivePreviewHost(private val host: Context, private val slot: String = "pre
         Loaded(null, t.cause?.message ?: t.message ?: t.javaClass.simpleName)
     }
 
-    @Suppress("DEPRECATION")
+    /** API 30+: overlay the built APK's resources with ResourcesLoader (no hidden APIs). Older: legacy addAssetPath. */
     private fun previewResources(apk: File): Resources {
-        // TODO(VPS): on API 30+ prefer ResourcesLoader/ResourcesProvider.loadFromApk.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val provider = ParcelFileDescriptor.open(apk, ParcelFileDescriptor.MODE_READ_ONLY).use {
+                ResourcesProvider.loadFromApk(it)
+            }
+            val loader = ResourcesLoader().apply { addProvider(provider) }
+            val res = host.createConfigurationContext(Configuration(host.resources.configuration)).resources
+            res.addLoaders(loader)
+            return res
+        }
+        return legacyResources(apk)
+    }
+
+    @Suppress("DEPRECATION")
+    private fun legacyResources(apk: File): Resources {
         val am = AssetManager::class.java.getDeclaredConstructor().newInstance()
         AssetManager::class.java.getMethod("addAssetPath", String::class.java).invoke(am, apk.absolutePath)
         return Resources(am, host.resources.displayMetrics, host.resources.configuration)

@@ -61,6 +61,29 @@ jobs:
         run: ./gradlew :app:assembleDebug --no-daemon
       - name: Verify ART API Reachability
         run: ./gradlew :app:checkArtApis --no-daemon
+      - name: Assemble Minified Release (R8 smoke)
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then echo "No release keystore secret; skipping"; exit 0; fi
+          echo "$KEYSTORE_BASE64" | base64 -d > /tmp/ci-rel.jks
+          KEYSTORE_PATH=/tmp/ci-rel.jks ./gradlew :app:assembleRelease --no-daemon
+          rm -f /tmp/ci-rel.jks
+          APK=$(ls app/build/outputs/apk/release/*.apk | head -1); ls -l "$APK"
+          DEXDUMP=$(ls -d $ANDROID_HOME/build-tools/*/dexdump | sort -V | tail -1)
+          mkdir -p /tmp/rdex && unzip -o -q "$APK" 'classes*.dex' -d /tmp/rdex
+          for d in /tmp/rdex/classes*.dex; do "$DEXDUMP" "$d" | grep "Class descriptor"; done > /tmp/rclasses.txt
+          echo "release classes: $(wc -l < /tmp/rclasses.txt)"
+          miss=0
+          for c in 'Lorg/eclipse/jdt/internal/compiler/batch/Main;' 'Lcom/android/tools/r8/D8;' 'Lcom/android/apksig/ApkSigner;' \
+                   'Lcom/cue/pocketappbuilder/kotlinc/KotlincRunner;' 'Lcom/cue/pocketappbuilder/service/LivePreviewHost;' \
+                   'Lorg/eclipse/jgit/api/Git;' 'Lio/github/rosemoe/sora/widget/CodeEditor;' \
+                   'Lorg/jetbrains/kotlin/cli/jvm/K2JVMCompiler;'; do
+            grep -qF "'$c'" /tmp/rclasses.txt && echo "kept $c" || { echo "MISSING $c"; miss=1; }
+          done
+          exit $miss
       - name: Print Test Failures
         if: failure()
         run: |
