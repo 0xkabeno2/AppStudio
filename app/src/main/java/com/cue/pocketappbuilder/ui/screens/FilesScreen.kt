@@ -77,6 +77,7 @@ fun FilesScreen(
     onCreateEntry: (path: String, isFolder: Boolean) -> Unit,
     onRenameEntry: (oldPath: String, newPath: String) -> Unit,
     onDeleteEntry: (path: String) -> Unit,
+    recentlyChanged: Set<String> = emptySet(),
     modifier: Modifier = Modifier,
 ) {
     var showTreePanel by remember { mutableStateOf(openFilePath == null) }
