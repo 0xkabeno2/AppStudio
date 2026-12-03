@@ -64,3 +64,7 @@ All Apache License, Version 2.0. The import commit copies the upstream LICENSE a
 - android/architecture-samples: https://github.com/android/architecture-samples
 - material-components/material-components-android (catalog): https://github.com/material-components/material-components-android
 - compose-miuix-ui/miuix (example app): https://github.com/compose-miuix-ui/miuix
+
+## Added in v0.5.0
+- PocketBase 0.40.6 (MIT), official linux_arm64 binary shipped as libpocketbase.so for the local database tool: https://github.com/pocketbase/pocketbase
+- AndroidX WebKit 1.12.1 (Apache-2.0), website preview dark mode: https://developer.android.com/jetpack/androidx/releases/webkit

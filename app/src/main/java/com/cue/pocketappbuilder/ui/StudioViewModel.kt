@@ -74,6 +74,7 @@ enum class StudioTab(val label: String) {
     HISTORY("History"),
     GALLERY("Gallery"),
     DASHBOARD("Dashboard"),
+    LEARN("Learn"),
     SETTINGS("Settings"),
     PROJECT("Project"),
 }
@@ -87,6 +88,7 @@ enum class SubScreen {
     LIVE_STARTER,
     CLOUD_TEMPLATES,
     BUILD_TOOLS,
+    TOOLS,
 }
 
 data class StudioUiState(
@@ -701,6 +703,50 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             .filter { it.isFile }.associate { it.relativeTo(root).invariantSeparatorsPath to it.lastModified() }
     }
 
+    // --- M: learn as you build. L: free tools ---
+
+    private val _learnMode = MutableStateFlow(uiPrefs.getBoolean("learn_mode", false))
+    val learnMode: StateFlow<Boolean> = _learnMode.asStateFlow()
+    fun setLearnMode(on: Boolean) { uiPrefs.edit().putBoolean("learn_mode", on).apply(); _learnMode.value = on }
+
+    fun dismissChanges() { _uiState.update { it.copy(recentlyChangedFiles = emptySet()) } }
+
+    fun tryLesson(l: com.cue.pocketappbuilder.ui.shell.Lesson) {
+        setNewAppWebsite(false)
+        sendLivePrompt(l.tryPrompt)
+    }
+
+    /** Code tab "Explain this": the AI explains the open file in plain words, without changing it. */
+    fun explainOpenFile() {
+        val path = _uiState.value.openFilePath ?: return showMessage("Open a file first")
+        _projectTab.value = ProjectTab.CHAT
+        sendAgentPrompt("Explain the file $path in plain, simple words for a beginner: what it does and how its main parts work. Do not change any files.")
+    }
+
+    data class ToolsState(val results: List<com.cue.pocketappbuilder.service.FreeTools.Hit> = emptyList(), val searching: Boolean = false, val pbStatus: String = "")
+    private val _tools = MutableStateFlow(ToolsState())
+    val toolsState: StateFlow<ToolsState> = _tools.asStateFlow()
+
+    fun searchLibraries(github: Boolean, query: String) {
+        _tools.update { it.copy(searching = true) }
+        viewModelScope.launch(Dispatchers.IO) {
+            val r = runCatching {
+                if (github) com.cue.pocketappbuilder.service.FreeTools.searchGitHub(query, githubToken())
+                else com.cue.pocketappbuilder.service.FreeTools.searchMaven(query)
+            }
+            _tools.update { it.copy(searching = false, results = r.getOrDefault(emptyList())) }
+            r.exceptionOrNull()?.let { showMessage("Search failed: ${it.message}") }
+        }
+    }
+
+    fun pocketBase(start: Boolean) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val ctx = getApplication<Application>()
+            val msg = if (start) com.cue.pocketappbuilder.service.PocketBaseRunner.start(ctx) else com.cue.pocketappbuilder.service.PocketBaseRunner.stop()
+            _tools.update { it.copy(pbStatus = msg) }
+        }
+    }
+
     fun consumeSnackbar() {
         _uiState.update { it.copy(snackbarMessage = null) }
     }
@@ -1290,6 +1336,7 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 runCatching { File(projectRepo.requireProjectRoot(pid), ".pab/agent_used").apply { parentFile?.mkdirs() }.writeText("1") }
                 val site = if (_activeIsWebsite.value) "\n[This is a website project: edit only files in app/src/main/assets/ (index.html, CSS, JS). Plain HTML/CSS/JS, CDN libraries allowed, no npm.]" else ""
                 val fullPrompt = (if (np.instructions.isNotBlank()) "[Custom instructions from the user: ${np.instructions}]\n\n" else "") + prompt + site
+                    + (if (_learnMode.value) "\n[Learn mode: after the changes, explain each step in simple words for a beginner.]" else "")
                 val summary = agentEngine.runAgentTurn(
                     projectId = pid,
                     userPrompt = fullPrompt,

@@ -182,6 +182,8 @@ fun PocketAppStudioApp(
             val projectTab by viewModel.projectTab.collectAsStateWithLifecycle()
             val isWebsite by viewModel.activeIsWebsite.collectAsStateWithLifecycle()
             val cloud by viewModel.cloudState.collectAsStateWithLifecycle()
+            val learnMode by viewModel.learnMode.collectAsStateWithLifecycle()
+            val tools by viewModel.toolsState.collectAsStateWithLifecycle()
             var showCloneDialog by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
             var showNewChooser by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
             var showByHand by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
@@ -265,6 +267,8 @@ fun PocketAppStudioApp(
                     onInstructions = { viewModel.setCustomInstructions(it) },
                     onFetchModels = { viewModel.fetchModelsForActiveProvider() },
                     onDismiss = { showAdvanced = false },
+                    learnMode = learnMode,
+                    onLearnMode = { viewModel.setLearnMode(it) },
                 )
             }
             if (showMore) {
@@ -329,6 +333,7 @@ fun PocketAppStudioApp(
                         },
                         onNewApp = { closeDrawer(); showNewChooser = true },
                         onDocs = { closeDrawer(); openUrl("https://github.com/0xkabeno2/AppStudio#readme") },
+                        onTools = { closeDrawer(); viewModel.openSubScreen(SubScreen.TOOLS) },
                         onDash = onDash,
                         onExitDashboard = { dashboardMode = false },
                         onBell = { closeDrawer(); viewModel.showMessage("No new notifications") },
@@ -436,6 +441,21 @@ fun PocketAppStudioApp(
                                     onBack = { viewModel.closeSubScreen() },
                                 )
                             }
+                            SubScreen.TOOLS -> com.cue.pocketappbuilder.ui.shell.ToolsScreen(
+                                pbAvailable = com.cue.pocketappbuilder.service.PocketBaseRunner.available(context),
+                                pbStatus = tools.pbStatus,
+                                results = tools.results,
+                                searching = tools.searching,
+                                onBack = { viewModel.closeSubScreen() },
+                                onSearch = { gh, q -> viewModel.searchLibraries(gh, q) },
+                                onAddLibrary = { c ->
+                                    if (uiState.activeProjectId == null) viewModel.showMessage("Open an app first, then add $c") else viewModel.addDependency(c)
+                                },
+                                onClone = { url -> viewModel.closeSubScreen(); viewModel.cloneFromGit(url, "") },
+                                onStartPb = { viewModel.pocketBase(true) },
+                                onStopPb = { viewModel.pocketBase(false) },
+                                onOpenPb = { openUrl(com.cue.pocketappbuilder.service.PocketBaseRunner.ADMIN_URL) },
+                            )
                             SubScreen.LICENSES -> {
                                 LicensesScreen(
                                     licensesMarkdown = uiState.thirdPartyLicensesText,
@@ -492,6 +512,10 @@ fun PocketAppStudioApp(
                                                 showByHand = true
                                             }
                                         },
+                                    )
+                                    StudioTab.LEARN -> com.cue.pocketappbuilder.ui.shell.LearnScreen(
+                                        onMenu = openDrawer,
+                                        onTry = { viewModel.tryLesson(it) },
                                     )
                                     StudioTab.DASHBOARD -> com.cue.pocketappbuilder.ui.shell.DashboardScreen(
                                         usageLine = usageLine,
@@ -556,7 +580,15 @@ fun PocketAppStudioApp(
                                         onMore = { showMore = true },
                                     ) { tab ->
                                         when (tab) {
-                                            com.cue.pocketappbuilder.ui.preview.ProjectTab.CHAT -> AgentScreen(
+                                            com.cue.pocketappbuilder.ui.preview.ProjectTab.CHAT -> Column(Modifier.fillMaxSize()) {
+                                              if (uiState.recentlyChangedFiles.isNotEmpty() && !uiState.agentRunning) {
+                                                com.cue.pocketappbuilder.ui.shell.WhatChangedCard(
+                                                    files = uiState.recentlyChangedFiles,
+                                                    onOpen = { viewModel.openFile(it); viewModel.setProjectTab(com.cue.pocketappbuilder.ui.preview.ProjectTab.CODE) },
+                                                    onDismiss = { viewModel.dismissChanges() },
+                                                )
+                                              }
+                                              AgentScreen(
                                                 activeProjectId = uiState.activeProjectId,
                                                 settings = settings,
                                                 messages = agentMessages,
@@ -573,7 +605,9 @@ fun PocketAppStudioApp(
                                                 onReplyAskUser = { viewModel.replyToAskUser(it) },
                                                 onClearHistory = { viewModel.clearAgentHistory() },
                                                 onOpenSettings = { viewModel.navigate(StudioTab.SETTINGS) },
-                                            )
+                                                modifier = Modifier.weight(1f),
+                                              )
+                                            }
                                             com.cue.pocketappbuilder.ui.preview.ProjectTab.PREVIEW -> if (isWebsite) {
                                                 val root = projects.firstOrNull { it.id == uiState.activeProjectId }?.rootPath
                                                 if (root != null) com.cue.pocketappbuilder.ui.preview.WebsitePreview(
@@ -600,7 +634,8 @@ fun PocketAppStudioApp(
                                                 onAskAi = { t, r -> viewModel.askAiAboutElement(t, r) },
                                                 onDismissTapped = { viewModel.dismissTapped() },
                                             )
-                                            com.cue.pocketappbuilder.ui.preview.ProjectTab.CODE -> FilesScreen(
+                                            com.cue.pocketappbuilder.ui.preview.ProjectTab.CODE -> Box(Modifier.fillMaxSize()) {
+                                              FilesScreen(
                                                 useSoraEditor = settings.soraEditor,
                                                 activeProjectId = uiState.activeProjectId,
                                                 fileTree = uiState.fileTree,
@@ -617,7 +652,14 @@ fun PocketAppStudioApp(
                                                 onRenameEntry = { o, n -> viewModel.renameEntry(o, n) },
                                                 onDeleteEntry = { viewModel.deleteEntry(it) },
                                                 recentlyChanged = uiState.recentlyChangedFiles,
-                                            )
+                                              )
+                                              if (uiState.openFilePath != null) {
+                                                  androidx.compose.material3.SmallFloatingActionButton(
+                                                      onClick = { viewModel.explainOpenFile() },
+                                                      modifier = Modifier.align(Alignment.BottomStart).padding(16.dp),
+                                                  ) { Text("Explain", Modifier.padding(horizontal = 10.dp)) }
+                                              }
+                                            }
                                         }
                                     }
                                 }

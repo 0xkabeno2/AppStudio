@@ -60,6 +60,7 @@ import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Publish
+import androidx.compose.material.icons.outlined.School
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Share
@@ -145,6 +146,7 @@ fun AppDrawer(
     onNavigate: (StudioTab) -> Unit,
     onNewApp: () -> Unit,
     onDocs: () -> Unit,
+    onTools: () -> Unit,
     onDash: (DashItem) -> Unit,
     onExitDashboard: () -> Unit,
     onBell: () -> Unit,
@@ -178,12 +180,14 @@ fun AppDrawer(
                     SectionLabel("EXPLORE")
                     DrawerItem("Playground", Icons.AutoMirrored.Outlined.Chat, current == StudioTab.START, "drawer_playground") { onNavigate(StudioTab.START) }
                     DrawerItem("History", Icons.Outlined.History, current == StudioTab.HISTORY, "drawer_history") { onNavigate(StudioTab.HISTORY) }
+                    DrawerItem("Learn", Icons.Outlined.School, current == StudioTab.LEARN, "drawer_learn") { onNavigate(StudioTab.LEARN) }
                     SectionLabel("BUILD")
                     DrawerItem("New app", Icons.Outlined.AddCircleOutline, false, "drawer_new_app", onNewApp)
                     DrawerItem("My apps", Icons.Outlined.Apps, current == StudioTab.HOME, "nav_tab_projects") { onNavigate(StudioTab.HOME) }
                     DrawerItem("Gallery", Icons.Outlined.Widgets, current == StudioTab.GALLERY, "drawer_gallery") { onNavigate(StudioTab.GALLERY) }
                     SectionLabel("MANAGE")
                     DrawerItem("Dashboard", Icons.Outlined.Dashboard, current == StudioTab.DASHBOARD, "drawer_dashboard") { onNavigate(StudioTab.DASHBOARD) }
+                    DrawerItem("Free tools", Icons.Outlined.Build, false, "drawer_tools", onTools)
                     DrawerItem("Documentation", Icons.AutoMirrored.Outlined.MenuBook, false, "drawer_docs", onDocs)
                 }
             }
@@ -382,6 +386,8 @@ fun AdvancedSettingsSheet(
     onInstructions: (String) -> Unit,
     onFetchModels: () -> Unit,
     onDismiss: () -> Unit,
+    learnMode: Boolean = false,
+    onLearnMode: (Boolean) -> Unit = {},
 ) {
     var modelOpen by remember { mutableStateOf(false) }
     var instr by remember { mutableStateOf(instructions) }
@@ -412,6 +418,13 @@ fun AdvancedSettingsSheet(
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilterChip(!miuix, { onStyle(false) }, label = { Text("Material 3") })
                 FilterChip(miuix, { onStyle(true) }, label = { Text("MIUIX") })
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Learn mode", style = MaterialTheme.typography.labelLarge)
+                    Text("The AI explains each step in simple words", style = MaterialTheme.typography.bodySmall)
+                }
+                androidx.compose.material3.Switch(learnMode, onLearnMode)
             }
             OutlinedTextField(instr, { instr = it }, label = { Text("Custom instructions for the AI") }, modifier = Modifier.fillMaxWidth(), minLines = 3)
             Card { Text(usageLine, Modifier.padding(12.dp), style = MaterialTheme.typography.bodySmall) }
@@ -695,3 +708,23 @@ fun ChoiceSheet(title: String, choices: List<Pair<String, () -> Unit>>, onDismis
 
 @Composable
 fun FolderIcon() = Icon(Icons.Outlined.Folder, null)
+
+
+/** "What changed" card after each AI change (requirement M1): short, plain, tap to learn more. */
+@Composable
+fun WhatChangedCard(files: Set<String>, onOpen: (String) -> Unit, onDismiss: () -> Unit) {
+    var expanded by remember(files) { mutableStateOf(false) }
+    Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp).clickable { expanded = !expanded }.testTag("what_changed"),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer)) {
+        Column(Modifier.padding(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("The AI changed ${files.size} file(s). Tap to learn what they do.", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                IconButton(onClick = onDismiss) { Icon(Icons.Outlined.Close, "Dismiss") }
+            }
+            if (expanded) files.take(8).forEach { f ->
+                Text("• ${f.substringAfterLast('/')}: ${explainFile(f)}", style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.fillMaxWidth().clickable { onOpen(f) }.padding(vertical = 3.dp))
+            }
+        }
+    }
+}

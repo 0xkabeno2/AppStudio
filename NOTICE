@@ -35,3 +35,9 @@ This application incorporates third-party open-source components:
 
 7. Android Manifest Merger (`com.android.tools.build:manifest-merger:32.1.1`)
    Licensed under Apache License, Version 2.0 (Android Open Source Project).
+
+8. PocketBase 0.40.6 (https://github.com/pocketbase/pocketbase), bundled as libpocketbase.so
+   Licensed under the MIT License. Copyright (c) 2022 - present, Gani Georgiev.
+
+9. AndroidX WebKit (`androidx.webkit:webkit:1.12.1`)
+   Licensed under Apache License, Version 2.0 (Android Open Source Project).

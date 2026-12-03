@@ -230,3 +230,37 @@ tasks.withType<Test>().configureEach {
   systemProperty("robolectric.offline", "true")
   systemProperty("robolectric.dependency.dir", layout.buildDirectory.dir("robolectric-runtime").get().asFile.absolutePath)
 }
+
+// PocketBase (MIT) for the Free tools local database (requirement L): the official linux_arm64 binary, checked by
+// SHA-256, shipped as jniLibs/arm64-v8a/libpocketbase.so so Android extracts it executable (useLegacyPackaging).
+abstract class PreparePocketBaseTask : DefaultTask() {
+  @get:Input abstract val url: Property<String>
+  @get:Input abstract val sha256: Property<String>
+  @get:OutputDirectory abstract val outputDir: DirectoryProperty
+
+  @TaskAction
+  fun run() {
+    val out = outputDir.get().asFile.apply { deleteRecursively(); mkdirs() }
+    val zip = File(temporaryDir, "pocketbase.zip")
+    java.net.URI(url.get()).toURL().openStream().use { input -> zip.outputStream().use { input.copyTo(it) } }
+    val digest = java.security.MessageDigest.getInstance("SHA-256").digest(zip.readBytes()).joinToString("") { "%02x".format(it) }
+    check(digest == sha256.get()) { "PocketBase checksum mismatch: $digest" }
+    val abiDir = File(out, "arm64-v8a").apply { mkdirs() }
+    java.util.zip.ZipFile(zip).use { z ->
+      val entry = z.getEntry("pocketbase") ?: error("pocketbase binary missing in zip")
+      z.getInputStream(entry).use { input -> File(abiDir, "libpocketbase.so").outputStream().use { input.copyTo(it) } }
+    }
+  }
+}
+
+val preparePocketBase = tasks.register<PreparePocketBaseTask>("preparePocketBase") {
+  url.set("https://github.com/pocketbase/pocketbase/releases/download/v0.40.6/pocketbase_0.40.6_linux_arm64.zip")
+  sha256.set("d22c66ceb67ca92b7d767f36d826e848a276bcfa3c197ead20bf87c42208984f")
+  outputDir.set(layout.buildDirectory.dir("generated/jniLibs/pocketbase"))
+}
+
+androidComponents {
+  onVariants { variant ->
+    variant.sources.jniLibs?.addGeneratedSourceDirectory(preparePocketBase, PreparePocketBaseTask::outputDir)
+  }
+}
